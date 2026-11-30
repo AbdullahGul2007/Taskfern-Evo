@@ -1,6 +1,5 @@
 package com.riyadmondol2006.taskfern.ui.tasks
 
-import com.riyadmondol2006.taskfern.domain.LogicalDay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -35,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +62,7 @@ import com.riyadmondol2006.taskfern.data.db.TaskRow
 import com.riyadmondol2006.taskfern.data.prefs.SettingsRepository
 import com.riyadmondol2006.taskfern.data.prefs.TaskSort
 import com.riyadmondol2006.taskfern.data.repo.TaskRepository
+import com.riyadmondol2006.taskfern.domain.LogicalDay
 import com.riyadmondol2006.taskfern.ui.common.ConfirmDialog
 import com.riyadmondol2006.taskfern.ui.common.EmptyState
 import com.riyadmondol2006.taskfern.ui.common.Formatters
@@ -107,6 +108,9 @@ data class TaskListState(
 /** Which flavour of list the screen shows. */
 private enum class Mode { OPEN, COMPLETED, TRASH, ARCHIVED }
 
+private fun List<TaskRow>.completedAtBottom(): List<TaskRow> =
+    sortedBy { it.task.completedAt != null }
+
 class TaskListViewModel(
     tasks: TaskRepository,
     private val settings: SettingsRepository,
@@ -143,15 +147,16 @@ class TaskListViewModel(
                     TaskFilters.filter(view, rows, today, s.weekStartsMonday, listId, System.currentTimeMillis() - 7L * 24 * 3600 * 1000),
                     refine,
                 )
-                val sorted = TaskFilters.sort(filtered, sort)
+                val sorted = TaskFilters.sort(filtered, sort).completedAtBottom()
                 when {
                     view == SmartViewKey.PLANS ->
-                        filtered.groupBy { SectionKey.Plan(it.task.dueScope, it.task.dueDate!!) }.toList()
+                        sorted.groupBy { SectionKey.Plan(it.task.dueScope, it.task.dueDate!!) }
+                            .map { (k, r) -> k to r.completedAtBottom() }
                     view == SmartViewKey.UPCOMING || view == SmartViewKey.THIS_WEEK ->
-                        TaskFilters.groupByDay(sorted).map { (d, r) -> SectionKey.Day(d) to r }
+                        TaskFilters.groupByDay(sorted).map { (d, r) -> SectionKey.Day(d) to r.completedAtBottom() }
                     sort == TaskSort.SMART && view in setOf(SmartViewKey.LIST, SmartViewKey.INBOX, SmartViewKey.ALL, SmartViewKey.IMPORTANT) ||
                         view.startsWith(SmartViewKey.TAG_PREFIX) && sort == TaskSort.SMART ->
-                        TaskFilters.groupByBucket(sorted, today, s.weekStartsMonday).map { (b, r) -> SectionKey.Bucket(b) to r }
+                        TaskFilters.groupByBucket(sorted, today, s.weekStartsMonday).map { (b, r) -> SectionKey.Bucket(b) to r.completedAtBottom() }
                     else -> listOf(null to sorted)
                 }
             }
@@ -414,7 +419,7 @@ private fun TrashRow(
     restoreIsUnarchive: Boolean = false,
     onOpen: (() -> Unit)? = null,
 ) {
-    androidx.compose.material3.Surface(
+    Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.medium,
         onClick = onOpen ?: {},
@@ -437,7 +442,7 @@ private fun TrashRow(
 
 @Composable
 private fun ReorderRow(row: TaskRow, onUp: () -> Unit, onDown: () -> Unit) {
-    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(row.task.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             IconButton(onClick = onUp) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.tasks_move_up)) }
