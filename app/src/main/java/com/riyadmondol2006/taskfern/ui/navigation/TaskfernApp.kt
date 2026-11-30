@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
@@ -27,6 +28,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -37,12 +39,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -74,6 +75,7 @@ import com.riyadmondol2006.taskfern.ui.tasks.TaskListScreen
 import com.riyadmondol2006.taskfern.ui.tasks.TasksHomeScreen
 import com.riyadmondol2006.taskfern.ui.today.TodayScreen
 import com.riyadmondol2006.taskfern.ui.update.UpdatePrompts
+import java.time.LocalDate
 import kotlin.reflect.KClass
 
 private data class TopLevel(
@@ -96,7 +98,10 @@ private class NavControllerNavigator(
     private val nav: NavHostController,
     private val onQuickAdd: (QuickAddDefaults) -> Unit,
 ) : AppNavigator {
-    override fun back() { if (!nav.popBackStack()) Unit }
+    override fun back() {
+        if (!nav.popBackStack()) Unit
+    }
+
     override fun openTask(taskId: Long) = nav.navigate(Route.TaskEditor(taskId)) { launchSingleTop = true }
     override fun openTaskList(view: String, listId: Long) = nav.navigate(Route.TaskList(view, listId)) { launchSingleTop = true }
     override fun openSearch() = nav.navigate(Route.Search) { launchSingleTop = true }
@@ -110,7 +115,7 @@ private class NavControllerNavigator(
     override fun openInsights() = nav.navigate(Route.Insights) { launchSingleTop = true }
     override fun openFocus(taskId: Long) = nav.navigate(Route.Focus(taskId)) { launchSingleTop = true }
     override fun openAbout() = nav.navigate(Route.About) { launchSingleTop = true }
-    override fun quickAdd(listId: Long?, dueToday: Boolean, dueDate: java.time.LocalDate?) =
+    override fun quickAdd(listId: Long?, dueToday: Boolean, dueDate: LocalDate?) =
         onQuickAdd(QuickAddDefaults(listId = listId, dueToday = dueToday, dueDate = dueDate))
 
     /** Bottom-bar navigation: each tab keeps its own back stack. */
@@ -128,7 +133,12 @@ private class NavControllerNavigator(
 }
 
 /** Handles taskfern:// deep links from notifications, widgets and shortcuts. */
-fun handleDeepLink(uri: Uri, navigator: AppNavigator, switchTab: (Route) -> Unit) {
+fun handleDeepLink(
+    uri: Uri,
+    navigator: AppNavigator,
+    switchTab: (Route) -> Unit,
+    showShopping: Boolean = true,
+) {
     if (uri.scheme != "taskfern") return
     val segments = uri.pathSegments
     val id = segments.firstOrNull()?.toLongOrNull()
@@ -137,7 +147,14 @@ fun handleDeepLink(uri: Uri, navigator: AppNavigator, switchTab: (Route) -> Unit
         "tasks" -> switchTab(Route.TasksHome)
         "calendar" -> switchTab(Route.Calendar)
         "task" -> if (id != null) navigator.openTask(id)
-        "shopping" -> { switchTab(Route.ShoppingHome); if (id != null) navigator.openShoppingList(id) }
+        "shopping" -> {
+            if (showShopping) {
+                switchTab(Route.ShoppingHome)
+                if (id != null) navigator.openShoppingList(id)
+            } else {
+                switchTab(Route.TasksHome)
+            }
+        }
         "routines" -> switchTab(Route.Routines)
         "routine" -> { switchTab(Route.Routines); if (id != null) navigator.openRoutine(id) }
         "focus" -> navigator.openFocus(0)
@@ -146,27 +163,34 @@ fun handleDeepLink(uri: Uri, navigator: AppNavigator, switchTab: (Route) -> Unit
 }
 
 @Composable
-fun TaskfernAppRoot(pendingDeepLink: Uri?, onDeepLinkHandled: () -> Unit) {
+fun TaskfernAppRoot(
+    pendingDeepLink: Uri?,
+    onDeepLinkHandled: () -> Unit,
+    showShopping: Boolean = true,
+) {
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     var quickAdd by rememberSaveable(stateSaver = QuickAddDefaults.Saver) { mutableStateOf<QuickAddDefaults?>(null) }
     val navigator = remember(nav) { NavControllerNavigator(nav) { quickAdd = it } }
+    val visibleTopLevels = remember(showShopping) {
+        if (showShopping) topLevels else topLevels.filterNot { it.routeClass == Route.ShoppingHome::class }
+    }
 
-    LaunchedEffect(pendingDeepLink) {
+    LaunchedEffect(pendingDeepLink, showShopping) {
         if (pendingDeepLink != null) {
-            handleDeepLink(pendingDeepLink, navigator, navigator::openTabRoot)
+            handleDeepLink(pendingDeepLink, navigator, navigator::openTabRoot, showShopping = showShopping)
             onDeepLinkHandled()
         }
     }
 
     val backStack by nav.currentBackStackEntryAsState()
     val destination = backStack?.destination
-    val isTopLevel = topLevels.any { t -> destination?.hierarchy?.any { it.hasRoute(t.routeClass) } == true }
+    val isTopLevel = visibleTopLevels.any { t -> destination?.hierarchy?.any { it.hasRoute(t.routeClass) } == true }
 
     CompositionLocalProvider(LocalSnackbarHost provides snackbar) {
         NavigationSuiteScaffold(
             navigationSuiteItems = {
-                topLevels.forEach { item ->
+                visibleTopLevels.forEach { item ->
                     val selected = destination?.hierarchy?.any { it.hasRoute(item.routeClass) } == true
                     item(
                         selected = selected,
@@ -178,7 +202,7 @@ fun TaskfernAppRoot(pendingDeepLink: Uri?, onDeepLinkHandled: () -> Unit) {
                                 stringResource(item.label),
                                 maxLines = 1,
                                 softWrap = false,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         },
                     )
@@ -198,7 +222,13 @@ fun TaskfernAppRoot(pendingDeepLink: Uri?, onDeepLinkHandled: () -> Unit) {
                 containerColor = MaterialTheme.colorScheme.surface,
             ) { padding ->
                 // On wide screens content is centred at a comfortable reading width instead of stretching edge to edge.
-                Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .consumeWindowInsets(padding),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
                     Box(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
                         TaskfernNavHost(nav, navigator)
                     }
@@ -225,7 +255,10 @@ private fun TaskfernNavHost(nav: NavHostController, navigator: AppNavigator) {
     ) {
         composable<Route.Today> { TodayScreen(navigator) }
         composable<Route.TasksHome> { TasksHomeScreen(navigator) }
-        composable<Route.TaskList> { val r = it.toRoute<Route.TaskList>(); TaskListScreen(navigator, r.view, r.listId) }
+        composable<Route.TaskList> {
+            val r = it.toRoute<Route.TaskList>()
+            TaskListScreen(navigator, r.view, r.listId)
+        }
         composable<Route.TaskEditor> { TaskEditorScreen(navigator, it.toRoute<Route.TaskEditor>().taskId) }
         composable<Route.Search> { SearchScreen(navigator) }
         composable<Route.Calendar> { CalendarScreen(navigator) }
