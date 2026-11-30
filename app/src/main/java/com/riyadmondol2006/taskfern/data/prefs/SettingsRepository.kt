@@ -36,6 +36,12 @@ data class Settings(
     val dailyAgendaMinutes: Int = 8 * 60,
     val weekStartsMonday: Boolean = true,
     val showCompletedToday: Boolean = true,
+    val showToday: Boolean = true,
+    val showTomorrow: Boolean = true,
+    val showThisWeek: Boolean = true,
+    val showImportant: Boolean = true,
+    val showRecentlyCreated: Boolean = true,
+    val showShopping: Boolean = true,
     val taskSort: TaskSort = TaskSort.SMART,
     val hideCheckedShopping: Boolean = false,
     val showShoppingPrices: Boolean = false,
@@ -74,6 +80,12 @@ class SettingsRepository(private val context: Context) {
         val agendaMinutes = intPreferencesKey("daily_agenda_minutes")
         val weekStartsMonday = booleanPreferencesKey("week_starts_monday")
         val showCompletedToday = booleanPreferencesKey("show_completed_today")
+        val showToday = booleanPreferencesKey("show_today")
+        val showTomorrow = booleanPreferencesKey("show_tomorrow")
+        val showThisWeek = booleanPreferencesKey("show_this_week")
+        val showImportant = booleanPreferencesKey("show_important")
+        val showRecentlyCreated = booleanPreferencesKey("show_recently_created")
+        val showShopping = booleanPreferencesKey("show_shopping")
         val taskSort = stringPreferencesKey("task_sort")
         val hideChecked = booleanPreferencesKey("hide_checked_shopping")
         val showPrices = booleanPreferencesKey("show_shopping_prices")
@@ -103,6 +115,12 @@ class SettingsRepository(private val context: Context) {
             dailyAgendaMinutes = p[Keys.agendaMinutes] ?: d.dailyAgendaMinutes,
             weekStartsMonday = p[Keys.weekStartsMonday] ?: d.weekStartsMonday,
             showCompletedToday = p[Keys.showCompletedToday] ?: d.showCompletedToday,
+            showToday = p[Keys.showToday] ?: d.showToday,
+            showTomorrow = p[Keys.showTomorrow] ?: d.showTomorrow,
+            showThisWeek = p[Keys.showThisWeek] ?: d.showThisWeek,
+            showImportant = p[Keys.showImportant] ?: d.showImportant,
+            showRecentlyCreated = p[Keys.showRecentlyCreated] ?: d.showRecentlyCreated,
+            showShopping = p[Keys.showShopping] ?: d.showShopping,
             taskSort = p[Keys.taskSort]?.let { runCatching { TaskSort.valueOf(it) }.getOrNull() } ?: d.taskSort,
             hideCheckedShopping = p[Keys.hideChecked] ?: d.hideCheckedShopping,
             showShoppingPrices = p[Keys.showPrices] ?: d.showShoppingPrices,
@@ -134,6 +152,12 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.agendaMinutes] = minutes.coerceIn(0, 24 * 60 - 1) }
     suspend fun setWeekStartsMonday(value: Boolean) = context.dataStore.edit { it[Keys.weekStartsMonday] = value }
     suspend fun setShowCompletedToday(value: Boolean) = context.dataStore.edit { it[Keys.showCompletedToday] = value }
+    suspend fun setShowToday(value: Boolean) = context.dataStore.edit { it[Keys.showToday] = value }
+    suspend fun setShowTomorrow(value: Boolean) = context.dataStore.edit { it[Keys.showTomorrow] = value }
+    suspend fun setShowThisWeek(value: Boolean) = context.dataStore.edit { it[Keys.showThisWeek] = value }
+    suspend fun setShowImportant(value: Boolean) = context.dataStore.edit { it[Keys.showImportant] = value }
+    suspend fun setShowRecentlyCreated(value: Boolean) = context.dataStore.edit { it[Keys.showRecentlyCreated] = value }
+    suspend fun setShowShopping(value: Boolean) = context.dataStore.edit { it[Keys.showShopping] = value }
     suspend fun setTaskSort(sort: TaskSort) = context.dataStore.edit { it[Keys.taskSort] = sort.name }
     suspend fun setHideCheckedShopping(value: Boolean) = context.dataStore.edit { it[Keys.hideChecked] = value }
     suspend fun setShowShoppingPrices(value: Boolean) = context.dataStore.edit { it[Keys.showPrices] = value }
