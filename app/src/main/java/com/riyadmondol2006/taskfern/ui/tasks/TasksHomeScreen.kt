@@ -1,6 +1,5 @@
 package com.riyadmondol2006.taskfern.ui.tasks
 
-import com.riyadmondol2006.taskfern.domain.LogicalDay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +26,6 @@ import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CalendarViewMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DateRange
@@ -89,6 +87,7 @@ import com.riyadmondol2006.taskfern.data.db.TaskListEntity
 import com.riyadmondol2006.taskfern.data.db.TaskListWithCount
 import com.riyadmondol2006.taskfern.data.prefs.SettingsRepository
 import com.riyadmondol2006.taskfern.data.repo.TaskRepository
+import com.riyadmondol2006.taskfern.domain.LogicalDay
 import com.riyadmondol2006.taskfern.ui.common.listColor
 import com.riyadmondol2006.taskfern.ui.common.taskfernViewModel
 import com.riyadmondol2006.taskfern.ui.navigation.AppNavigator
@@ -97,9 +96,10 @@ import com.riyadmondol2006.taskfern.ui.theme.LocalTaskfernColors
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 data class SmartViewInfo(val key: String, val label: Int, val icon: ImageVector)
 
@@ -124,21 +124,55 @@ fun smartViewLabel(key: String): Int? = when (key) {
     else -> smartViews.firstOrNull { it.key == key }?.label
 }
 
+private data class SmartViewPrefsSlice(
+    val weekStartsMonday: Boolean,
+    val showToday: Boolean,
+    val showTomorrow: Boolean,
+    val showThisWeek: Boolean,
+    val showImportant: Boolean,
+    val showRecentlyCreated: Boolean,
+)
+
 data class TasksHomeState(
+    val visibleSmartViews: List<SmartViewInfo> = smartViews,
     val counts: Map<String, Int> = emptyMap(),
     val lists: List<TaskListWithCount> = emptyList(),
     val tags: List<String> = emptyList(),
 )
 
 class TasksHomeViewModel(private val tasks: TaskRepository, settings: SettingsRepository) : ViewModel() {
+    private val prefsSlice = settings.settings
+        .map { s ->
+            SmartViewPrefsSlice(
+                weekStartsMonday = s.weekStartsMonday,
+                showToday = s.showToday,
+                showTomorrow = s.showTomorrow,
+                showThisWeek = s.showThisWeek,
+                showImportant = s.showImportant,
+                showRecentlyCreated = s.showRecentlyCreated,
+            )
+        }
+        .distinctUntilChanged()
+
     val state: StateFlow<TasksHomeState> = combine(
-        tasks.observeOpenRows(), tasks.observeListsWithCounts(), tasks.observeTags(), settings.settings,
-    ) { open, lists, tags, s ->
+        tasks.observeOpenRows(), tasks.observeListsWithCounts(), tasks.observeTags(), prefsSlice,
+    ) { open, lists, tags, slice ->
+        val visibleViews = smartViews.filter { v ->
+            when (v.key) {
+                SmartViewKey.TODAY -> slice.showToday
+                SmartViewKey.TOMORROW -> slice.showTomorrow
+                SmartViewKey.THIS_WEEK -> slice.showThisWeek
+                SmartViewKey.IMPORTANT -> slice.showImportant
+                SmartViewKey.RECENT -> slice.showRecentlyCreated
+                else -> true
+            }
+        }
         val today = LogicalDay.today()
         val recentSince = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
         TasksHomeState(
-            counts = smartViews.associate { v ->
-                v.key to TaskFilters.filter(v.key, open, today, s.weekStartsMonday, recentSinceMillis = recentSince).size
+            visibleSmartViews = visibleViews,
+            counts = visibleViews.associate { v ->
+                v.key to TaskFilters.filter(v.key, open, today, slice.weekStartsMonday, recentSinceMillis = recentSince).size
             },
             lists = lists,
             tags = tags,
@@ -182,7 +216,7 @@ fun TasksHomeScreen(nav: AppNavigator) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            items(smartViews, key = { it.key }) { v ->
+            items(state.visibleSmartViews, key = { it.key }) { v ->
                 SmartViewTile(
                     label = stringResource(v.label),
                     icon = v.icon,
@@ -242,7 +276,6 @@ fun TasksHomeScreen(nav: AppNavigator) {
                     MoreRow(Icons.Outlined.History, stringResource(R.string.view_trash)) { nav.openTaskList(SmartViewKey.TRASH) }
                     MoreRow(Icons.Outlined.Archive, stringResource(R.string.view_archived)) { nav.openTaskList(SmartViewKey.ARCHIVED) }
                     MoreRow(Icons.AutoMirrored.Outlined.FormatListBulleted, stringResource(R.string.tasks_templates)) { nav.openTemplates() }
-                    MoreRow(Icons.Outlined.CalendarToday, stringResource(R.string.nav_calendar)) { nav.openCalendar() }
                 }
             }
         }
