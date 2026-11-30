@@ -3,6 +3,7 @@ package com.riyadmondol2006.taskfern.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -12,9 +13,9 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +43,7 @@ data class TaskfernColors(
     val priorityHigh: Color,
     val priorityMedium: Color,
     val priorityLow: Color,
+    val priorityNone: Color,
     val overdue: Color,
     val success: Color,
     /** Palette for user-chosen list colours (index stored in the database). */
@@ -50,7 +52,13 @@ data class TaskfernColors(
 
 val LocalTaskfernColors = staticCompositionLocalOf {
     TaskfernColors(
-        Color(0xFFC0392B), Color(0xFFD08A1E), Color(0xFF3A7CA5), Color(0xFFB3261E), Color(0xFF2F6B4F), emptyList(),
+        priorityHigh = Color(0xFFE53935),
+        priorityMedium = Color(0xFFF59E0B),
+        priorityLow = Color(0xFF1D9BF0),
+        priorityNone = Color(0xFF47504A),
+        overdue = Color(0xFFB3261E),
+        success = Color(0xFF2F6B4F),
+        listColors = emptyList(),
     )
 }
 
@@ -191,9 +199,25 @@ fun TaskfernTheme(
         else -> lightScheme(accent.seed())
     }
     val semantic = if (dark) {
-        TaskfernColors(Color(0xFFFFB4A9), Color(0xFFF2C063), Color(0xFF98CBEF), Color(0xFFFFB4AB), Color(0xFF8FD3AE), listPaletteDark)
+        TaskfernColors(
+            priorityHigh = Color(0xFFFF6B5E),
+            priorityMedium = Color(0xFFFFC847),
+            priorityLow = Color(0xFF56C2FF),
+            priorityNone = Color(0xFF3E4742),
+            overdue = Color(0xFFFFB4AB),
+            success = Color(0xFF8FD3AE),
+            listColors = listPaletteDark,
+        )
     } else {
-        TaskfernColors(Color(0xFFC0392B), Color(0xFFB7771A), Color(0xFF2F72A0), Color(0xFFB3261E), Color(0xFF2F6B4F), listPaletteLight)
+        TaskfernColors(
+            priorityHigh = Color(0xFFE53935),
+            priorityMedium = Color(0xFFF59E0B),
+            priorityLow = Color(0xFF1D9BF0),
+            priorityNone = Color(0xFF47504A),
+            overdue = Color(0xFFB3261E),
+            success = Color(0xFF2F6B4F),
+            listColors = listPaletteLight,
+        )
     }
 
     val view = LocalView.current
@@ -207,7 +231,7 @@ fun TaskfernTheme(
         }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalTaskfernColors provides semantic) {
+    CompositionLocalProvider(LocalTaskfernColors provides semantic) {
         MaterialTheme(colorScheme = scheme, typography = TaskfernTypography, shapes = TaskfernShapes, content = content)
     }
 }
