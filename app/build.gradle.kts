@@ -132,13 +132,13 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            resValue("string", "app_name", "Taskfern Debug")
+            resValue("string", "app_name", "Kurayami·Tasks Debug")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            resValue("string", "app_name", "Taskfern")
+            resValue("string", "app_name", "Kurayami·Tasks")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
