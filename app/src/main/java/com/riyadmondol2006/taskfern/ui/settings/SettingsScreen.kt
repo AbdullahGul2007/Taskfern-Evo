@@ -216,5 +216,8 @@ fun SettingsScreen(nav: AppNavigator) {
     val snackbar = LocalSnackbarHost.current
     val scope = rememberCoroutineScope()
 
-    var access by remember { mutableStateOf(readAccess(context, activity, vm.canScheduleExact())) }
-    LifecycleResumeEffect(Unit)
+var access by remember { mutableStateOf(readAccess(context, activity, vm.canScheduleExact())) }
+    LifecycleResumeEffect(Unit) {
+        access = readAccess(context, activity, vm.canScheduleExact())
+        onPauseOrDispose { }
+    }
