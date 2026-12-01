@@ -217,4 +217,4 @@ fun SettingsScreen(nav: AppNavigator) {
     val scope = rememberCoroutineScope()
 
     var access by remember { mutableStateOf(readAccess(context, activity, vm.canScheduleExact())) }
-    LifecycleResumeEffect(Unit
+    LifecycleResumeEffect(Unit)
