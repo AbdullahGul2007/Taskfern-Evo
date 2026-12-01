@@ -216,8 +216,112 @@ fun SettingsScreen(nav: AppNavigator) {
     val snackbar = LocalSnackbarHost.current
     val scope = rememberCoroutineScope()
 
-var access by remember { mutableStateOf(readAccess(context, activity, vm.canScheduleExact())) }
+    var access by remember { mutableStateOf(readAccess(context, activity, vm.canScheduleExact())) }
     LifecycleResumeEffect(Unit) {
         access = readAccess(context, activity, vm.canScheduleExact())
         onPauseOrDispose { }
     }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        access = readAccess(context, activity, vm.canScheduleExact())
+        if (!granted) scope.showMessage(snackbar, resources.getString(R.string.settings_notifications_denied))
+    }
+    var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
+    val checkingForUpdate by vm.checkingForUpdate.collectAsStateWithLifecycle()
+    fun checkForUpdate() {
+        scope.launch {
+            val message = when (vm.checkForUpdateNow()) {
+                is UpdateResult.Available -> null
+                UpdateResult.UpToDate -> R.string.update_up_to_date
+                UpdateResult.NoReleaseYet -> R.string.update_no_release
+                is UpdateResult.Failed -> R.string.update_failed
+            }
+            if (message != null) showMessage(snackbar, resources.getString(message))
+        }
+    }
+
+    SettingsScaffold(title = stringResource(R.string.nav_settings), onBack = nav::back) { padding ->
+        val s = settings ?: return@SettingsScaffold
+        val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val dynamicOn = dynamicAvailable && s.dynamicColor
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            // ---- Appearance ------------------------------------------------------------------------------------------
+            item {
+                SettingsGroup(stringResource(R.string.settings_section_appearance)) {
+                    Text(
+                        stringResource(R.string.settings_theme),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    )
+                    val modes = listOf(
+                        ThemeMode.SYSTEM to R.string.settings_theme_system,
+                        ThemeMode.LIGHT to R.string.settings_theme_light,
+                        ThemeMode.DARK to R.string.settings_theme_dark,
+                    )
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        modes.forEachIndexed { i, (mode, label) ->
+                            SegmentedButton(
+                                selected = s.themeMode == mode,
+                                onClick = { vm.setThemeMode(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                            ) { Text(stringResource(label)) }
+                        }
+                    }
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_amoled),
+                        summary = stringResource(
+                            if (s.themeMode == ThemeMode.LIGHT) R.string.settings_amoled_light_hint else R.string.settings_amoled_summary,
+                        ),
+                        icon = Icons.Outlined.DarkMode,
+                        checked = s.amoledBlack,
+                        enabled = s.themeMode != ThemeMode.LIGHT,
+                        onCheckedChange = vm::setAmoledBlack,
+                    )
+                    if (dynamicAvailable) {
+                        SettingsSwitch(
+                            title = stringResource(R.string.settings_dynamic_color),
+                            summary = stringResource(R.string.settings_dynamic_color_summary),
+                            icon = Icons.Outlined.Wallpaper,
+                            checked = s.dynamicColor,
+                            onCheckedChange = vm::setDynamicColor,
+                        )
+                    } else {
+                        SettingsItem(
+                            title = stringResource(R.string.settings_dynamic_color),
+                            summary = stringResource(R.string.settings_dynamic_color_unavailable),
+                            icon = Icons.Outlined.Wallpaper,
+                            enabled = false,
+                        )
+                    }
+                    SettingsItem(
+                        title = stringResource(R.string.settings_accent),
+                        summary = stringResource(if (dynamicOn) R.string.settings_accent_dynamic_hint else R.string.settings_accent_summary),
+                        icon = Icons.Outlined.Palette,
+                        enabled = !dynamicOn,
+                    )
+                    AccentPicker(selected = s.accent, enabled = !dynamicOn, onSelect = vm::setAccent)
+                    SettingsDivider()
+                    SettingsItem(
+                        title = stringResource(R.string.settings_name),
+                        summary = s.userName.ifEmpty { stringResource(R.string.settings_name_empty) },
+                        icon = Icons.Outlined.Badge,
+                        onClick = { dialog = SettingsDialog.NAME },
+                    )
+                }
+            }
+
+            // ---- Reminders & notifications ---------------------------------------------------------------------------
+            item {
+                SettingsGroup(stringResource(R.string.settings_section_reminders)) {
+                    PermissionRow(
+                        icon = Icons.Outlined.NotificationsActive,
+                        title = stringResource(R.string.settings_notifications),
+                        ok = access.notificationsAllowed,
+                        okText = stringResource(R.string.settings_status_allowed),
+                        notOkText = stringResource(R.string.settings_status_off),
+                        explanation = stringResource(
+                            if (access.notificationsAllowed) R.string.settings_notifications_on_summary
+                            else R.string.settings_notifications_off_summary,
+                        ),
+                        action = if (access.notificationsAllowed) null else {
+                            val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !access.notificationsBlocked &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
