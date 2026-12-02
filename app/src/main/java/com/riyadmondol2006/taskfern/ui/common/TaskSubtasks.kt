@@ -1,5 +1,6 @@
 package com.riyadmondol2006.taskfern.ui.common
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,9 +12,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.SubdirectoryArrowRight
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,45 +52,112 @@ interface SubtaskRowActions {
 }
 
 /**
- * The "☑ 1/3 ⌄" chip on a task row. Small to look at, 48 dp to touch; read out as "Show 3 subtasks" or
- * "Hide subtasks", with the progress as its state.
+ * Compact badge showing the parent task title when viewing or inspecting subtask context.
  */
 @Composable
-internal fun SubtaskChip(done: Int, total: Int, expanded: Boolean, onClick: () -> Unit) {
-    val label = if (expanded) stringResource(R.string.subtasks_hide) else pluralStringResource(R.plurals.subtasks_show, total, total)
-    val state = pluralStringResource(R.plurals.subtasks_done_of, total, done, total)
-    val tint = if (expanded) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+internal fun SubtaskParentBadge(parentTitle: String, modifier: Modifier = Modifier) {
+    if (parentTitle.isBlank()) return
     Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (expanded) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = Modifier.semantics {
-            contentDescription = label
-            stateDescription = state
-        },
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+        modifier = modifier,
     ) {
         Row(
-            Modifier.padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp).clearAndSetSemantics {},
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(Icons.Outlined.Checklist, null, tint = tint, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(3.dp))
-            Text("$done/$total", style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
-            Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = tint, modifier = Modifier.size(18.dp))
+            Icon(
+                imageVector = Icons.Outlined.SubdirectoryArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = parentTitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
 /**
- * A task's subtasks inside its row, each with a checkbox. The small checkboxes sit under the task's circle and the
- * titles line up with the task's title. Each line is one 48 dp toggle labelled with the subtask's title.
+ * The "☑ 1/3 ⌄" chip on a task row. Small to look at, 48 dp to touch; read out as "Show 3 subtasks" or
+ * "Hide subtasks", with the progress as its state.
  */
 @Composable
-internal fun InlineSubtasks(taskId: Long, actions: SubtaskRowActions, modifier: Modifier = Modifier) {
+internal fun SubtaskChip(done: Int, total: Int, expanded: Boolean, onClick: () -> Unit) {
+    val allDone = total > 0 && done >= total
+    val label = if (expanded) stringResource(R.string.subtasks_hide) else pluralStringResource(R.plurals.subtasks_show, total, total)
+    val state = pluralStringResource(R.plurals.subtasks_done_of, total, done, total)
+    val containerColor = when {
+        expanded -> MaterialTheme.colorScheme.secondaryContainer
+        allDone -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val tint = when {
+        expanded -> MaterialTheme.colorScheme.onSecondaryContainer
+        allDone -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = containerColor,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .semantics {
+                contentDescription = label
+                stateDescription = state
+            },
+    ) {
+        Row(
+            Modifier
+                .padding(start = 10.dp, end = 8.dp)
+                .clearAndSetSemantics {},
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (allDone) Icons.Outlined.CheckCircle else Icons.Outlined.Checklist,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text("$done/$total", style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
+            Icon(
+                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/**
+ * A task's subtasks inside its row, each with a checkbox and clear completion state icon.
+ */
+@Composable
+internal fun InlineSubtasks(
+    taskId: Long,
+    actions: SubtaskRowActions,
+    modifier: Modifier = Modifier,
+    parentTitle: String? = null,
+) {
     val flow = remember(taskId, actions) { actions.observeSubtasks(taskId) }
     val subtasks by flow.collectAsStateWithLifecycle(initialValue = emptyList())
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 6.dp)) {
+        if (!parentTitle.isNullOrBlank()) {
+            SubtaskParentBadge(
+                parentTitle = parentTitle,
+                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+            )
+        }
         subtasks.forEach { s ->
             key(s.id) {
                 Row(
@@ -98,7 +169,7 @@ internal fun InlineSubtasks(taskId: Long, actions: SubtaskRowActions, modifier: 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = s.done, onCheckedChange = null)
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         s.title,
                         style = MaterialTheme.typography.bodyMedium,
@@ -106,7 +177,16 @@ internal fun InlineSubtasks(taskId: Long, actions: SubtaskRowActions, modifier: 
                         textDecoration = if (s.done) TextDecoration.LineThrough else null,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(vertical = 4.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 4.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = if (s.done) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (s.done) MaterialTheme.colorScheme.primary else muted,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
