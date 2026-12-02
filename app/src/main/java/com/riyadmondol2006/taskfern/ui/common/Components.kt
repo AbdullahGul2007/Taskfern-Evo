@@ -1,6 +1,5 @@
 package com.riyadmondol2006.taskfern.ui.common
 
-import com.riyadmondol2006.taskfern.domain.LogicalDay
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -9,10 +8,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,32 +29,33 @@ import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,15 +80,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.riyadmondol2006.taskfern.R
 import com.riyadmondol2006.taskfern.data.db.Priority
 import com.riyadmondol2006.taskfern.data.db.TaskRow
+import com.riyadmondol2006.taskfern.domain.LogicalDay
 import com.riyadmondol2006.taskfern.ui.theme.LocalTaskfernColors
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneOffset
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
 fun priorityColor(priority: Int): Color? {
@@ -247,14 +255,14 @@ fun TaskItem(
                             (showList && row.listName != null) || t.notes.isNotBlank() || t.tags.isNotEmpty()
                         if (hasMeta) {
                             Spacer(Modifier.height(3.dp))
-                            androidx.compose.foundation.layout.FlowRow(
+                            FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                                 itemVerticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (t.dueDate != null) {
                                     val label = if (t.isCompleted && t.completedAt != null) {
-                                        Formatters.relativeDay(context, Instant.ofEpochMilli(t.completedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), today)
+                                        Formatters.relativeDay(context, Instant.ofEpochMilli(t.completedAt).atZone(ZoneId.systemDefault()).toLocalDate(), today)
                                     } else Formatters.taskDueLabel(context, t.dueScope, t.dueDate, t.dueTime, today)
                                     MetaChip(
                                         if (t.isPlan) Icons.Outlined.DateRange else Icons.Outlined.Event, label,
@@ -300,7 +308,7 @@ fun TaskItem(
         return
     }
     val state = rememberSwipeToDismissBoxState()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     SwipeToDismissBox(
         state = state,
         modifier = modifier,
@@ -417,7 +425,7 @@ fun ConfirmDialog(
     )
 }
 
-/** Material 3 date picker returning a [LocalDate] (the picker works in UTC midnight millis). */
+/** Lightweight custom date picker dialog returning a [LocalDate] with zero background work. */
 @Composable
 fun DatePickerSheet(
     initial: LocalDate?,
@@ -426,23 +434,165 @@ fun DatePickerSheet(
     allowPast: Boolean = true,
 ) {
     val today = remember { LogicalDay.today() }
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = (initial ?: today).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                allowPast || !Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate().isBefore(today)
-        },
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-                onDismiss()
-            }) { Text(stringResource(R.string.action_done)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    ) { DatePicker(state = state) }
+    val seedDate = initial ?: today
+    var selectedEpochDay by rememberSaveable(initial, allowPast) { mutableStateOf(seedDate.toEpochDay()) }
+    var visibleMonthEpochMonth by rememberSaveable(initial, allowPast) {
+        mutableStateOf(YearMonth.from(seedDate).atDay(1).toEpochDay())
+    }
+    val selectedDate = LocalDate.ofEpochDay(selectedEpochDay)
+    val visibleMonth = YearMonth.from(LocalDate.ofEpochDay(visibleMonthEpochMonth))
+    val locale = remember { Locale.getDefault() }
+
+    val daysOfWeek = remember {
+        listOf(
+            DayOfWeek.MONDAY,
+            DayOfWeek.TUESDAY,
+            DayOfWeek.WEDNESDAY,
+            DayOfWeek.THURSDAY,
+            DayOfWeek.FRIDAY,
+            DayOfWeek.SATURDAY,
+            DayOfWeek.SUNDAY,
+        )
+    }
+    val firstDayOfMonth = visibleMonth.atDay(1)
+    val leadingBlanks = (firstDayOfMonth.dayOfWeek.value - DayOfWeek.MONDAY.value + 7) % 7
+    val daysInMonth = visibleMonth.lengthOfMonth()
+    val totalCells = ((leadingBlanks + daysInMonth + 6) / 7) * 7
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    text = Formatters.shortDate(selectedDate),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.height(10.dp))
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = selectedDate == today,
+                        onClick = {
+                            selectedEpochDay = today.toEpochDay()
+                            visibleMonthEpochMonth = YearMonth.from(today).atDay(1).toEpochDay()
+                        },
+                        label = { Text(stringResource(R.string.today)) },
+                    )
+                    FilterChip(
+                        selected = selectedDate == today.plusDays(1),
+                        onClick = {
+                            val tomorrow = today.plusDays(1)
+                            selectedEpochDay = tomorrow.toEpochDay()
+                            visibleMonthEpochMonth = YearMonth.from(tomorrow).atDay(1).toEpochDay()
+                        },
+                        label = { Text(stringResource(R.string.tomorrow)) },
+                    )
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    IconButton(onClick = {
+                        visibleMonthEpochMonth = visibleMonth.minusMonths(1).atDay(1).toEpochDay()
+                    }) {
+                        Icon(Icons.Outlined.ChevronLeft, contentDescription = null)
+                    }
+                    Text(
+                        text = "${visibleMonth.month.getDisplayName(TextStyle.FULL, locale)} ${visibleMonth.year}",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    IconButton(onClick = {
+                        visibleMonthEpochMonth = visibleMonth.plusMonths(1).atDay(1).toEpochDay()
+                    }) {
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth()) {
+                    daysOfWeek.forEach { dow ->
+                        Text(
+                            text = dow.getDisplayName(TextStyle.NARROW, locale),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                        )
+                    }
+                }
+
+                for (row in 0 until (totalCells / 7)) {
+                    Row(Modifier.fillMaxWidth()) {
+                        for (col in 0 until 7) {
+                            val cellIndex = row * 7 + col
+                            val dayNum = cellIndex - leadingBlanks + 1
+                            if (dayNum < 1 || dayNum > daysInMonth) {
+                                Box(Modifier.weight(1f).height(40.dp))
+                            } else {
+                                val cellDate = visibleMonth.atDay(dayNum)
+                                val enabled = allowPast || !cellDate.isBefore(today)
+                                val isSelected = cellDate == selectedDate
+                                val isToday = cellDate == today
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp)
+                                        .padding(2.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                isSelected -> MaterialTheme.colorScheme.primary
+                                                isToday -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                                                else -> Color.Transparent
+                                            },
+                                        )
+                                        .clickable(enabled = enabled) {
+                                            selectedEpochDay = cellDate.toEpochDay()
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = dayNum.toString(),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = when {
+                                            isSelected -> MaterialTheme.colorScheme.onPrimary
+                                            !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                                            else -> MaterialTheme.colorScheme.onSurface
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = {
+                        onPick(selectedDate)
+                        onDismiss()
+                    }) { Text(stringResource(R.string.action_done)) }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -454,7 +604,15 @@ fun TimePickerDialog(
 ) {
     val context = LocalContext.current
     val start = initial ?: LocalTime.of(9, 0)
-    val state = rememberTimePickerState(start.hour, start.minute, android.text.format.DateFormat.is24HourFormat(context))
+    var pickerKey by rememberSaveable(initial) { mutableStateOf(0) }
+    var presetHour by rememberSaveable(initial, pickerKey) { mutableStateOf(start.hour) }
+    var presetMinute by rememberSaveable(initial, pickerKey) { mutableStateOf(start.minute) }
+    val state = rememberTimePickerState(
+        initialHour = presetHour,
+        initialMinute = presetMinute,
+        is24Hour = android.text.format.DateFormat.is24HourFormat(context),
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -468,7 +626,35 @@ fun TimePickerDialog(
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
             }
         },
-        text = { TimePicker(state = state) },
+        text = {
+            Column {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(bottom = 8.dp),
+                ) {
+                    listOf(
+                        LocalTime.of(9, 0),
+                        LocalTime.of(12, 0),
+                        LocalTime.of(18, 0),
+                        LocalTime.of(21, 0),
+                    ).forEach { preset ->
+                        FilterChip(
+                            selected = state.hour == preset.hour && state.minute == preset.minute,
+                            onClick = {
+                                presetHour = preset.hour
+                                presetMinute = preset.minute
+                                pickerKey++
+                            },
+                            label = { Text(Formatters.time(context, preset)) },
+                        )
+                    }
+                }
+                androidx.compose.runtime.key(pickerKey) {
+                    TimePicker(state = state)
+                }
+            }
+        },
     )
 }
 
@@ -478,3 +664,6 @@ fun Modifier.fabLabel(@androidx.annotation.StringRes label: Int): Modifier {
     val text = stringResource(label)
     return this.semantics(mergeDescendants = true) { contentDescription = text }
 }
+```[cite: 17]
+
+Save this to `ui/common/Components.kt`, and whenever you're ready for the final Phase 2 step (**#3: Drag-and-Drop Reordering**), let me know which screen or list file you want to tackle first[cite: 17].
