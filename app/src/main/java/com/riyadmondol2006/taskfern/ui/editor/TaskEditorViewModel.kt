@@ -1,6 +1,5 @@
 package com.riyadmondol2006.taskfern.ui.editor
 
-import com.riyadmondol2006.taskfern.domain.LogicalDay
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.riyadmondol2006.taskfern.data.db.DueScope
@@ -13,6 +12,7 @@ import com.riyadmondol2006.taskfern.data.prefs.SettingsRepository
 import com.riyadmondol2006.taskfern.data.repo.CompletionUndo
 import com.riyadmondol2006.taskfern.data.repo.TaskDraft
 import com.riyadmondol2006.taskfern.data.repo.TaskRepository
+import com.riyadmondol2006.taskfern.domain.LogicalDay
 import com.riyadmondol2006.taskfern.domain.Streak
 import com.riyadmondol2006.taskfern.domain.recurrence.RecurrenceRule
 import com.riyadmondol2006.taskfern.reminders.ReminderScheduler
@@ -31,6 +31,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.math.abs
 
 /** Editable copy of a task's fields. Saved when leaving the screen (and when the app goes to the background). */
 data class EditorDraft(
@@ -231,6 +232,16 @@ class TaskEditorViewModel(
     fun renameSubtask(s: SubtaskEntity, title: String) = viewModelScope.launch { tasks.renameSubtask(s.id, title) }
     fun deleteSubtask(s: SubtaskEntity) = viewModelScope.launch { tasks.deleteSubtask(s) }
     fun moveSubtask(s: SubtaskEntity, delta: Int) = viewModelScope.launch { tasks.moveSubtask(s.id, delta) }
+
+    fun moveSubtaskBy(s: SubtaskEntity, steps: Int) {
+        if (steps == 0) return
+        val dir = if (steps > 0) 1 else -1
+        viewModelScope.launch {
+            repeat(abs(steps)) {
+                tasks.moveSubtask(s.id, dir)
+            }
+        }
+    }
 
     /** Undo from the snackbar, which can outlive this screen: runs on the app scope. */
     fun restoreSubtask(s: SubtaskEntity) {
