@@ -594,7 +594,6 @@ fun DatePickerSheet(
         }
     }
 }
-
 @Composable
 fun TimePickerDialog(
     initial: LocalTime?,
@@ -664,6 +663,3 @@ fun Modifier.fabLabel(@androidx.annotation.StringRes label: Int): Modifier {
     val text = stringResource(label)
     return this.semantics(mergeDescendants = true) { contentDescription = text }
 }
-```[cite: 17]
-
-Save this to `ui/common/Components.kt`, and whenever you're ready for the final Phase 2 step (**#3: Drag-and-Drop Reordering**), let me know which screen or list file you want to tackle first[cite: 17].
