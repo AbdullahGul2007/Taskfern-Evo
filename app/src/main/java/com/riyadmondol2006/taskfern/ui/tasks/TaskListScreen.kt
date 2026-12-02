@@ -1,5 +1,6 @@
 package com.riyadmondol2006.taskfern.ui.tasks
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -42,18 +44,23 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.riyadmondol2006.taskfern.R
@@ -84,6 +91,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.roundToInt
 
 /** What a section of the list is about; the UI turns it into a label. */
 sealed interface SectionKey {
@@ -342,7 +350,12 @@ fun TaskListScreen(nav: AppNavigator, view: String, listId: Long) {
                     when {
                         vm.isTrash -> TrashRow(row, onRestore = { vm.restore(row) }, onDelete = { vm.deleteForever(row) })
                         vm.isArchived -> TrashRow(row, onRestore = { vm.unarchive(row) }, onDelete = null, restoreIsUnarchive = true, onOpen = { nav.openTask(row.task.id) })
-                        reorder -> ReorderRow(row, onUp = { vm.move(row, -1) }, onDown = { vm.move(row, 1) })
+                        reorder -> ReorderRow(
+                            row = row,
+                            onUp = { vm.move(row, -1) },
+                            onDown = { vm.move(row, 1) },
+                            onDragSteps = { steps -> if (steps != 0) vm.move(row, steps) },
+                        )
                         else -> TaskItem(
                             row = row,
                             showList = view != SmartViewKey.LIST,
@@ -441,9 +454,53 @@ private fun TrashRow(
 }
 
 @Composable
-private fun ReorderRow(row: TaskRow, onUp: () -> Unit, onDown: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ReorderRow(
+    row: TaskRow,
+    onUp: () -> Unit,
+    onDown: () -> Unit,
+    onDragSteps: (Int) -> Unit = {},
+) {
+    val rowStepPx = with(LocalDensity.current) { 56.dp.toPx() }
+    var dragOffsetY by remember(row.task.id) { mutableFloatStateOf(0f) }
+    var dragging by remember(row.task.id) { mutableStateOf(false) }
+
+    Surface(
+        color = if (dragging) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .zIndex(if (dragging) 1f else 0f)
+            .graphicsLayer { translationY = dragOffsetY },
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.DragIndicator,
+                contentDescription = stringResource(R.string.tasks_reorder),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .pointerInput(row.task.id) {
+                        detectVerticalDragGestures(
+                            onDragStart = { dragging = true },
+                            onDragEnd = {
+                                val steps = (dragOffsetY / rowStepPx).roundToInt()
+                                dragOffsetY = 0f
+                                dragging = false
+                                if (steps != 0) onDragSteps(steps)
+                            },
+                            onDragCancel = {
+                                dragOffsetY = 0f
+                                dragging = false
+                            },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                dragOffsetY += dragAmount
+                            },
+                        )
+                    },
+            )
             Text(row.task.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             IconButton(onClick = onUp) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.tasks_move_up)) }
             IconButton(onClick = onDown) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.tasks_move_down)) }
