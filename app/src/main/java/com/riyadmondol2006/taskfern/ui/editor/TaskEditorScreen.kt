@@ -1,14 +1,11 @@
 package com.riyadmondol2006.taskfern.ui.editor
 
-import com.riyadmondol2006.taskfern.domain.LogicalDay
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -21,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +36,7 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Repeat
@@ -56,6 +55,7 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -75,19 +75,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.Lifecycle
 import com.riyadmondol2006.taskfern.R
 import com.riyadmondol2006.taskfern.TaskfernApp
 import com.riyadmondol2006.taskfern.data.db.DueScope
 import com.riyadmondol2006.taskfern.data.db.OccurrenceAction
+import com.riyadmondol2006.taskfern.data.db.OccurrenceLogEntity
+import com.riyadmondol2006.taskfern.domain.LogicalDay
 import com.riyadmondol2006.taskfern.domain.PlanPeriods
+import com.riyadmondol2006.taskfern.domain.Streak
 import com.riyadmondol2006.taskfern.ui.common.DatePickerSheet
 import com.riyadmondol2006.taskfern.ui.common.Formatters
 import com.riyadmondol2006.taskfern.ui.common.LocalSnackbarHost
@@ -100,8 +106,8 @@ import com.riyadmondol2006.taskfern.ui.common.showMessage
 import com.riyadmondol2006.taskfern.ui.common.showUndo
 import com.riyadmondol2006.taskfern.ui.common.taskfernViewModel
 import com.riyadmondol2006.taskfern.ui.navigation.AppNavigator
+import java.time.DayOfWeek
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
@@ -256,7 +262,12 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
             }
 
             // Subtasks: part of the task itself, so they come right after its title and notes.
-            SubtasksSection(subtasks, taskOpen = task != null && !completed && !inTrash, vm = vm)
+            SubtasksSection(
+                subtasks = subtasks,
+                taskOpen = task != null && !completed && !inTrash,
+                vm = vm,
+                parentTaskTitle = draft.title.ifBlank { task?.title },
+            )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 
             // Date & time
@@ -268,7 +279,7 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DateChip(stringResource(R.string.today), day == today) { vm.setDueDate(today) }
                         DateChip(stringResource(R.string.tomorrow), day == today.plusDays(1)) { vm.setDueDate(today.plusDays(1)) }
-                        val nextWeek = today.with(TemporalAdjusters.next(java.time.DayOfWeek.MONDAY))
+                        val nextWeek = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
                         DateChip(stringResource(R.string.editor_next_week), day == nextWeek) { vm.setDueDate(nextWeek) }
                         val other = day != null && day !in setOf(today, today.plusDays(1), nextWeek)
                         FilterChip(
@@ -492,9 +503,9 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
 
 /** Current and best streak of a repeating task, with its last occurrences as dots (newest on the right). */
 @Composable
-private fun HabitStreak(streak: com.riyadmondol2006.taskfern.domain.Streak, log: List<com.riyadmondol2006.taskfern.data.db.OccurrenceLogEntity>) {
+private fun HabitStreak(streak: Streak, log: List<OccurrenceLogEntity>) {
     val recent = log.sortedBy { it.occurrenceDate }.takeLast(14)
-    androidx.compose.material3.Surface(
+    Surface(
         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -502,18 +513,21 @@ private fun HabitStreak(streak: com.riyadmondol2006.taskfern.domain.Streak, log:
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    androidx.compose.material.icons.Icons.Outlined.LocalFireDepartment, null,
-                    tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(20.dp),
+                    Icons.Outlined.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    androidx.compose.ui.res.pluralStringResource(R.plurals.streak_in_a_row, streak.current, streak.current),
+                    pluralStringResource(R.plurals.streak_in_a_row, streak.current, streak.current),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     stringResource(R.string.streak_best, streak.best),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (recent.isNotEmpty()) {
@@ -522,7 +536,8 @@ private fun HabitStreak(streak: com.riyadmondol2006.taskfern.domain.Streak, log:
                 val skipped = MaterialTheme.colorScheme.outline
                 val described = stringResource(
                     R.string.streak_history_description,
-                    recent.count { it.action == OccurrenceAction.COMPLETED }, recent.size,
+                    recent.count { it.action == OccurrenceAction.COMPLETED },
+                    recent.size,
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -530,11 +545,12 @@ private fun HabitStreak(streak: com.riyadmondol2006.taskfern.domain.Streak, log:
                 ) {
                     recent.forEach { entry ->
                         val isDone = entry.action == OccurrenceAction.COMPLETED
-                        androidx.compose.foundation.layout.Box(
-                            Modifier.size(12.dp)
+                        Box(
+                            Modifier
+                                .size(12.dp)
                                 .then(
-                                    if (isDone) Modifier.background(done, androidx.compose.foundation.shape.CircleShape)
-                                    else Modifier.border(1.5.dp, skipped, androidx.compose.foundation.shape.CircleShape),
+                                    if (isDone) Modifier.background(done, CircleShape)
+                                    else Modifier.border(1.5.dp, skipped, CircleShape),
                                 ),
                         )
                     }
@@ -544,7 +560,8 @@ private fun HabitStreak(streak: com.riyadmondol2006.taskfern.domain.Streak, log:
                 Spacer(Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.streak_restart_hint),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
