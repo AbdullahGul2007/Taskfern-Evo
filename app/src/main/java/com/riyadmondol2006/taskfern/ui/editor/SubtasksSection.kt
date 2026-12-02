@@ -14,12 +14,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.SubdirectoryArrowRight
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -51,21 +54,29 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.riyadmondol2006.taskfern.R
 import com.riyadmondol2006.taskfern.data.db.SubtaskEntity
 import com.riyadmondol2006.taskfern.domain.SubtaskLogic
 import com.riyadmondol2006.taskfern.domain.SubtaskProgress
 import com.riyadmondol2006.taskfern.ui.common.LocalSnackbarHost
+import com.riyadmondol2006.taskfern.ui.common.SubtaskParentBadge
 import com.riyadmondol2006.taskfern.ui.common.showUndo
 
 /**
- * The task's subtasks, right under its title and notes: progress, an always-ready "Add subtask" field (Enter adds and
- * keeps the keyboard up; pasting several lines adds one subtask per line), tick, rename in place, delete with undo and
- * move up/down. When every subtask is ticked on an open task, offers to complete the task.
+ * The task's subtasks, right under its title and notes: progress, parent indicator badge when provided,
+ * an always-ready "Add subtask" field (Enter adds and keeps the keyboard up; pasting several lines adds one
+ * subtask per line), tick, rename in place, delete with undo and move up/down. When every subtask is ticked
+ * on an open task, offers to complete the task.
  */
 @Composable
-internal fun SubtasksSection(subtasks: List<SubtaskEntity>, taskOpen: Boolean, vm: TaskEditorViewModel) {
+internal fun SubtasksSection(
+    subtasks: List<SubtaskEntity>,
+    taskOpen: Boolean,
+    vm: TaskEditorViewModel,
+    parentTaskTitle: String? = null,
+) {
     val host = LocalSnackbarHost.current
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
@@ -73,18 +84,26 @@ internal fun SubtasksSection(subtasks: List<SubtaskEntity>, taskOpen: Boolean, v
     val progress = SubtaskProgress.of(subtasks.map { it.done })
 
     FieldRow(Icons.Outlined.Checklist) {
-        Text(
-            if (progress.total == 0) stringResource(R.string.subtasks_title)
-            else stringResource(R.string.subtasks_progress, progress.done, progress.total),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(top = 10.dp).semantics { heading() },
-        )
-        if (progress.total > 0) {
-            val fraction by animateFloatAsState(progress.fraction, label = "subtasks")
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp).height(4.dp),
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                if (progress.total == 0) stringResource(R.string.subtasks_title)
+                else stringResource(R.string.subtasks_progress, progress.done, progress.total),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 10.dp).semantics { heading() },
             )
+            if (!parentTaskTitle.isNullOrBlank()) {
+                SubtaskParentBadge(
+                    parentTitle = parentTaskTitle,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            if (progress.total > 0) {
+                val fraction by animateFloatAsState(progress.fraction, label = "subtasks")
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp).height(4.dp),
+                )
+            }
         }
     }
     // Rows line their 48 dp checkboxes up under the section icon, so titles get the full width.
@@ -154,6 +173,12 @@ private fun SubtaskEditRow(
                 }
             },
         )
+        Icon(
+            imageVector = if (subtask.done) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (subtask.done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
         if (canMoveUp || canMoveDown) {
             Box {
                 IconButton(onClick = { moveMenu = true }) {
@@ -187,7 +212,7 @@ private fun AddSubtaskField(onAdd: (String) -> Unit, onAddMany: (List<String>) -
     var input by rememberSaveable { mutableStateOf("") }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Outlined.AddCircleOutline, null, tint = MaterialTheme.colorScheme.primary)
         }
         TextField(
             value = input,
