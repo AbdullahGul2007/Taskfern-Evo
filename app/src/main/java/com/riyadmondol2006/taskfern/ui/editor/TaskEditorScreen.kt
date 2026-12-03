@@ -108,10 +108,10 @@ import com.riyadmondol2006.taskfern.ui.common.taskfernViewModel
 import com.riyadmondol2006.taskfern.ui.navigation.AppNavigator
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
-
-private val reminderChoices = listOf(0, 10, 30, 60, 120, 24 * 60)
 
 @Composable
 fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
@@ -153,7 +153,6 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                     host, resources.getString(R.string.snack_skipped, e.nextDue?.let { Formatters.relativeDay(context, it) } ?: "—"), undoLabel,
                 ) { vm.undoCompletion(e.undo) }
                 EditorEvent.Deleted -> {
-                    // Snackbar outlives this screen because the host belongs to the root scaffold.
                     val app = context.applicationContext as TaskfernApp
                     scope.showUndo(host, resources.getString(R.string.snack_deleted), undoLabel) {
                         app.container.tasks.restoreFromTrash(listOf(taskId))
@@ -172,6 +171,10 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
     var moreMenu by remember { mutableStateOf(false) }
     var showDate by remember { mutableStateOf(false) }
     var showTime by remember { mutableStateOf(false) }
+    var showReminderDate by remember { mutableStateOf(false) }
+    var showReminderTime by remember { mutableStateOf(false) }
+    var reminderDate by remember(taskId) { mutableStateOf<LocalDate?>(null) }
+    var reminderTime by remember(taskId) { mutableStateOf<LocalTime?>(null) }
     var showRepeat by rememberSaveable { mutableStateOf(false) }
     val completed = task?.isCompleted == true
     val inTrash = task?.deletedAt != null
@@ -218,7 +221,6 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
             if (inTrash) {
                 Notice(stringResource(R.string.editor_in_trash), stringResource(R.string.action_restore)) { vm.restoreFromTrash() }
             }
-            // Title with the completion circle.
             Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.Top) {
                 TaskCheckbox(
                     checked = completed,
@@ -261,7 +263,7 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                 )
             }
 
-            // Subtasks: part of the task itself, so they come right after its title and notes.
+            // Subtasks
             SubtasksSection(
                 subtasks = subtasks,
                 taskOpen = task != null && !completed && !inTrash,
@@ -291,7 +293,6 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                             AssistChip(onClick = { vm.setDueDate(null) }, label = { Text(stringResource(R.string.no_date)) })
                         }
                     }
-                    // Plans: a week, month or year instead of one day (not for repeating tasks).
                     if (draft.recurrence == null) {
                         Spacer(Modifier.height(6.dp))
                         Text(stringResource(R.string.plan_for), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -350,30 +351,60 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                 }
             }
 
-            // Reminders
+            // Reminders: Pick date -> reveals time selection row
             FieldRow(Icons.Outlined.Alarm) {
                 Column {
+                    val askNotifications = rememberNotificationPermissionRequest()
+                    val activeDate = reminderDate ?: draft.dueDate
+                    val activeTime = reminderTime ?: draft.dueTime
                     Text(stringResource(R.string.editor_reminders), style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(6.dp))
-                    val askNotifications = rememberNotificationPermissionRequest()
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        reminderChoices.forEach { offset ->
-                            FilterChip(
-                                selected = offset in draft.reminders,
+                        FilterChip(
+                            selected = activeDate != null,
+                            onClick = {
+                                askNotifications()
+                                showReminderDate = true
+                            },
+                            label = {
+                                Text(
+                                    activeDate?.let { Formatters.shortDate(it) }
+                                        ?: stringResource(R.string.editor_pick_date),
+                                )
+                            },
+                        )
+                        if (reminderDate != null || draft.reminders.isNotEmpty()) {
+                            AssistChip(
                                 onClick = {
-                                    if (offset !in draft.reminders) askNotifications()
-                                    vm.toggleReminder(offset)
+                                    reminderDate = null
+                                    reminderTime = null
+                                    draft.reminders.toList().forEach { vm.toggleReminder(it) }
                                 },
-                                label = { Text(Formatters.reminderOffset(context, offset)) },
+                                label = { Text(stringResource(R.string.no_date)) },
                             )
                         }
                     }
-                    if (draft.reminders.isNotEmpty() && draft.dueDate != null) {
-                        val timeLabel = draft.dueTime?.let { Formatters.time(context, it) } ?: Formatters.minutesOfDay(context, settings.defaultReminderMinutes)
-                        Text(
-                            stringResource(if (draft.dueTime == null) R.string.editor_reminder_default_time else R.string.editor_reminder_due_time, timeLabel),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+
+                    if (activeDate != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = {
+                                askNotifications()
+                                showReminderTime = true
+                            }) {
+                                Text(activeTime?.let { Formatters.time(context, it) } ?: stringResource(R.string.editor_add_time))
+                            }
+                            if (reminderTime != null || draft.dueTime != null) {
+                                IconButton(onClick = {
+                                    reminderTime = null
+                                    if (draft.dueTime != null) vm.edit { it.copy(dueTime = null) }
+                                }) {
+                                    Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_time), Modifier.size(18.dp))
+                                }
+                            }
+                        }
                         if (!vm.exactAlarms) {
                             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Outlined.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
@@ -491,6 +522,33 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
             onClear = { vm.edit { it.copy(dueTime = null) } },
         )
     }
+    if (showReminderDate) {
+        DatePickerSheet(
+            initial = reminderDate ?: draft.dueDate ?: LogicalDay.today(),
+            onPick = { picked ->
+                reminderDate = picked
+                if (0 !in draft.reminders) vm.toggleReminder(0)
+            },
+            onDismiss = { showReminderDate = false },
+        )
+    }
+    if (showReminderTime) {
+        TimePickerDialog(
+            initial = reminderTime ?: draft.dueTime,
+            onPick = { pickedTime ->
+                reminderTime = pickedTime
+                val targetDate = reminderDate ?: draft.dueDate ?: LogicalDay.today()
+                reminderDate = targetDate
+                vm.edit { it.copy(dueTime = pickedTime, dueDate = it.dueDate ?: targetDate) }
+                if (0 !in draft.reminders) vm.toggleReminder(0)
+            },
+            onDismiss = { showReminderTime = false },
+            onClear = {
+                reminderTime = null
+                vm.edit { it.copy(dueTime = null) }
+            },
+        )
+    }
     if (showRepeat) {
         RepeatSheet(
             initial = draft.recurrence,
@@ -501,7 +559,6 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
     }
 }
 
-/** Current and best streak of a repeating task, with its last occurrences as dots (newest on the right). */
 @Composable
 private fun HabitStreak(streak: Streak, log: List<OccurrenceLogEntity>) {
     val recent = log.sortedBy { it.occurrenceDate }.takeLast(14)
