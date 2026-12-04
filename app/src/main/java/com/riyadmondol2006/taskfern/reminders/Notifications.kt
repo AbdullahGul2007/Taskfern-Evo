@@ -30,6 +30,7 @@ object Notifications {
 
     // Ids for task and routine notifications are derived from their database ids in separate ranges.
     fun taskNotificationId(taskId: Long): Int = (1_000_000 + (taskId % 900_000_000)).toInt()
+    fun taskDueNotificationId(taskId: Long): Int = (2_000_000_000L + (taskId % 100_000_000)).toInt()
     fun routineNotificationId(routineId: Long): Int = (100 + (routineId % 900_000)).toInt()
 
     fun createChannels(context: Context) {
@@ -74,6 +75,27 @@ object Notifications {
             .putExtra(NotificationActionReceiver.EXTRA_TASK_ID, taskId)
             .putExtra(NotificationActionReceiver.EXTRA_EXPECTED_DUE, expectedDue ?: Long.MIN_VALUE)
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    fun showTaskDue(context: Context, task: TaskEntity) {
+        if (!canPost(context)) return
+        val id = taskDueNotificationId(task.id)
+        val due = task.dueDate?.let { Formatters.dueLabel(context, it, task.dueTime) }
+        val builder = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_stat_taskfern)
+            .setContentTitle(task.title)
+            .setContentText(due ?: context.getString(R.string.editor_due_time_prefix))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(openIntent(context, "taskfern://task/${task.id}", id))
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .addAction(
+                R.drawable.ic_check,
+                context.getString(R.string.action_complete),
+                actionIntent(context, NotificationActionReceiver.ACTION_COMPLETE, task.id, task.dueDate?.toEpochDay()),
+            )
+        post(context, id, builder)
     }
 
     fun showTaskReminder(context: Context, task: TaskEntity) {
@@ -141,7 +163,11 @@ object Notifications {
         post(context, FOCUS_NOTIFICATION_ID, builder)
     }
 
-    fun cancelTask(context: Context, taskId: Long) = NotificationManagerCompat.from(context).cancel(taskNotificationId(taskId))
+    fun cancelTask(context: Context, taskId: Long) {
+        val nm = NotificationManagerCompat.from(context)
+        nm.cancel(taskNotificationId(taskId))
+        nm.cancel(taskDueNotificationId(taskId))
+    }
 
     private fun post(context: Context, id: Int, builder: NotificationCompat.Builder) {
         try {
