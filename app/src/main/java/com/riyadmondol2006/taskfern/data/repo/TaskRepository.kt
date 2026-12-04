@@ -1,575 +1,723 @@
-package com.riyadmondol2006.taskfern.data.repo
+package com.riyadmondol2006.taskfern.ui.editor
 
-import com.riyadmondol2006.taskfern.domain.LogicalDay
-import androidx.room.withTransaction
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.riyadmondol2006.taskfern.R
+import com.riyadmondol2006.taskfern.TaskfernApp
 import com.riyadmondol2006.taskfern.data.db.DueScope
 import com.riyadmondol2006.taskfern.data.db.OccurrenceAction
 import com.riyadmondol2006.taskfern.data.db.OccurrenceLogEntity
-import com.riyadmondol2006.taskfern.data.db.ReminderEntity
-import com.riyadmondol2006.taskfern.data.db.SubtaskEntity
-import com.riyadmondol2006.taskfern.data.db.TaskEntity
-import com.riyadmondol2006.taskfern.data.db.TaskListEntity
-import com.riyadmondol2006.taskfern.data.db.TaskRow
-import com.riyadmondol2006.taskfern.data.db.TaskWithDetails
-import com.riyadmondol2006.taskfern.data.db.TaskfernDatabase
-import com.riyadmondol2006.taskfern.domain.recurrence.RecurrenceEngine
-import com.riyadmondol2006.taskfern.domain.recurrence.RecurrenceRule
-import com.riyadmondol2006.taskfern.domain.OccurrenceRecord
+import com.riyadmondol2006.taskfern.domain.LogicalDay
+import com.riyadmondol2006.taskfern.domain.PlanPeriods
 import com.riyadmondol2006.taskfern.domain.Streak
-import com.riyadmondol2006.taskfern.domain.SubtaskLogic
-import com.riyadmondol2006.taskfern.domain.TaskStreaks
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import java.time.Clock
+import com.riyadmondol2006.taskfern.ui.common.DatePickerSheet
+import com.riyadmondol2006.taskfern.ui.common.Formatters
+import com.riyadmondol2006.taskfern.ui.common.LocalSnackbarHost
+import com.riyadmondol2006.taskfern.ui.common.TaskCheckbox
+import com.riyadmondol2006.taskfern.ui.common.TimePickerDialog
+import com.riyadmondol2006.taskfern.ui.common.priorityColor
+import com.riyadmondol2006.taskfern.ui.common.priorityLabel
+import com.riyadmondol2006.taskfern.ui.common.rememberNotificationPermissionRequest
+import com.riyadmondol2006.taskfern.ui.common.showMessage
+import com.riyadmondol2006.taskfern.ui.common.showUndo
+import com.riyadmondol2006.taskfern.ui.common.taskfernViewModel
+import com.riyadmondol2006.taskfern.ui.navigation.AppNavigator
+import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 
-/** What the editor or Quick Add hands over to create or update a task. */
-data class TaskDraft(
-    val title: String,
-    val notes: String = "",
-    val listId: Long? = null,
-    val priority: Int = 0,
-    val dueDate: LocalDate? = null,
-    val dueTime: LocalTime? = null,
-    val tags: List<String> = emptyList(),
-    val pinned: Boolean = false,
-    val recurrence: RecurrenceRule? = null,
-    /** [DueScope]: a day, or a plan for the week/month/year ending on [dueDate]. Plans have no time and do not repeat. */
-    val dueScope: Int = DueScope.DAY,
-    /** Minutes before the due moment; empty = no reminder. */
-    val reminderOffsets: List<Int> = emptyList(),
-    val subtasks: List<String> = emptyList(),
-)
-
-/** Everything needed to put a task back exactly as it was before it was completed. */
-data class CompletionUndo(
-    val before: TaskEntity,
-    val snapshotId: Long?,
-    val logId: Long?,
-    val subtasksBefore: List<SubtaskEntity>,
-)
-
-/**
- * The one place tasks are written. Every multi-row change is a single transaction; [DataEvents] fire afterwards so
- * alarms and widgets follow the committed data.
- */
-class TaskRepository(
-    private val db: TaskfernDatabase,
-    private val events: DataEvents = DataEvents.None,
-    private val clock: Clock = Clock.systemDefaultZone(),
-) {
-    private val dao = db.taskDao()
-
-    private fun now(): Long = clock.millis()
-    private fun today(): LocalDate = LogicalDay.today(clock)
-
-    // ---- Observing ---------------------------------------------------------------------------------------------------
-
-    fun observeOpenRows(): Flow<List<TaskRow>> = dao.observeOpenRows()
-    fun observeDueOnOrBefore(day: LocalDate) = dao.observeDueOnOrBefore(day)
-    fun observeDueBetween(from: LocalDate, to: LocalDate) = dao.observeDueBetween(from, to)
-    fun observeCompletedSince(since: Long) = dao.observeCompletedSince(since)
-    fun observeCompleted(limit: Int = 500) = dao.observeCompleted(limit)
-    fun observeTrash() = dao.observeTrash()
-    fun observeArchived() = dao.observeArchived()
-    fun observeRow(id: Long) = dao.observeRow(id)
-    fun observeDetails(id: Long): Flow<TaskWithDetails?> = dao.observeDetails(id)
-    fun observeDueCounts(from: LocalDate, to: LocalDate) = dao.observeDueCounts(from, to)
-    fun observePlans(today: LocalDate) = dao.observePlans(today)
-    fun observeOpenRecurringDueBefore(to: LocalDate) = dao.observeOpenRecurringDueBefore(to)
-    fun observeLists() = dao.observeLists()
-    fun observeListsWithCounts() = dao.observeListsWithCounts()
-    fun observeLog(taskId: Long) = dao.observeLog(taskId)
-    fun observeRecentTitles(limit: Int = 30) = dao.observeRecentTitles(limit)
-    fun observeCompletionTimesSince(since: Long) = dao.observeCompletionTimesSince(since)
-    fun observeOverdueCount(today: LocalDate) = dao.observeOverdueCount(today)
-    fun observeOpenCount() = dao.observeOpenCount()
-
-    /** Current and best streak of every open repeating task that has a history, keyed by task id. */
-    fun observeTaskStreaks(): Flow<Map<Long, Streak>> = observeHabits().map { list -> list.associate { it.first.id to it.second } }
-
-    /** Open repeating tasks with a history, paired with their streak. */
-    fun observeHabits(): Flow<List<Pair<TaskEntity, Streak>>> =
-        combine(dao.observeOpenRecurring(), dao.observeOpenSeriesLogs()) { series, logs ->
-            val today = today()
-            val byTask = logs.groupBy { it.taskId }
-            series.mapNotNull { t ->
-                val rule = t.recurrence ?: return@mapNotNull null
-                val log = byTask[t.id] ?: return@mapNotNull null
-                val streak = TaskStreaks.compute(
-                    rule, t.seriesAnchor ?: t.dueDate ?: today,
-                    log.map { OccurrenceRecord(it.occurrenceDate, it.action) }, t.dueDate, today,
-                )
-                (t to streak).takeIf { streak.best > 0 }
-            }
-        }
-
-    fun observeStreak(taskId: Long): Flow<Streak> =
-        combine(dao.observeDetails(taskId), dao.observeFullLog(taskId)) { details, log ->
-            val t = details?.task
-            val rule = t?.recurrence
-            if (t == null || rule == null) Streak.NONE
-            else TaskStreaks.compute(
-                rule, t.seriesAnchor ?: t.dueDate ?: today(),
-                log.map { OccurrenceRecord(it.occurrenceDate, it.action) }, t.dueDate, today(),
-            )
-        }
-
-    /** The series' log, oldest first (for the history dots in the editor). */
-    fun observeFullLog(taskId: Long) = dao.observeFullLog(taskId)
-
-    fun observeTags(): Flow<List<String>> = dao.observeTagColumns().map { columns ->
-        columns.flatMap(TaskEntity::tagsFromColumn).distinct().sorted()
+@Composable
+fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val vm = taskfernViewModel(key = "editor-$taskId") { c, _ ->
+        TaskEditorViewModel(c.tasks, c.settings, c.reminders, c.appScope, taskId)
     }
+    val draft by vm.draft.collectAsStateWithLifecycle()
+    val task by vm.task.collectAsStateWithLifecycle()
+    val subtasks by vm.subtasks.collectAsStateWithLifecycle()
+    val log by vm.log.collectAsStateWithLifecycle()
+    val streak by vm.streak.collectAsStateWithLifecycle()
+    val lists by vm.lists.collectAsStateWithLifecycle()
+    val allTags by vm.allTags.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val loaded by vm.loaded.collectAsStateWithLifecycle()
+    val host = LocalSnackbarHost.current
+    val scope = rememberCoroutineScope()
+    val undoLabel = stringResource(R.string.action_undo)
 
-    fun search(query: String): Flow<List<TaskRow>> {
-        val escaped = query.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        return dao.search(escaped)
+    fun leave() {
+        vm.save()
+        nav.back()
     }
+    BackHandler { leave() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.save() }
 
-    suspend fun get(id: Long): TaskEntity? = dao.get(id)
-    suspend fun getDetails(id: Long): TaskWithDetails? = dao.getDetails(id)
-    suspend fun getList(id: Long): TaskListEntity? = dao.getList(id)
-    suspend fun getLists(): List<TaskListEntity> = dao.getLists()
-
-    // ---- Creating & editing ------------------------------------------------------------------------------------------
-
-    suspend fun create(draft: TaskDraft): Long {
-        val title = draft.title.trim()
-        require(title.isNotEmpty()) { "A task needs a title" }
-        val id = db.withTransaction {
-            val time = now()
-            val scope = draft.dueScope.takeIf { it in DueScope.WEEK..DueScope.YEAR && draft.dueDate != null } ?: DueScope.DAY
-            val recurrence = draft.recurrence.takeIf { scope == DueScope.DAY }
-            val due = draft.dueDate ?: if (recurrence != null) today() else null
-            val id = dao.insert(
-                TaskEntity(
-                    listId = draft.listId?.takeIf { dao.getList(it) != null },
-                    title = title,
-                    notes = draft.notes.trim(),
-                    priority = draft.priority.coerceIn(0, 3),
-                    dueDate = due,
-                    dueTime = if (due == null || scope != DueScope.DAY) null else draft.dueTime,
-                    dueScope = scope,
-                    tags = TaskEntity.tagsToColumn(draft.tags),
-                    pinned = draft.pinned,
-                    recurrence = recurrence,
-                    seriesAnchor = if (recurrence != null) due else null,
-                    createdAt = time,
-                    updatedAt = time,
-                    position = dao.topPosition(),
-                ),
-            )
-            if (due != null && draft.reminderOffsets.isNotEmpty()) {
-                dao.insertReminders(draft.reminderOffsets.distinct().map { ReminderEntity(taskId = id, offsetMinutes = it) })
-            }
-            val steps = draft.subtasks.map { it.trim() }.filter { it.isNotEmpty() }
-            if (steps.isNotEmpty()) {
-                dao.insertSubtasks(steps.mapIndexed { i, s -> SubtaskEntity(taskId = id, title = s, position = i) })
-            }
-            id
-        }
-        events.tasksChanged(listOf(id))
-        return id
-    }
-
-    /**
-     * Saves the editor's fields onto an existing task. Changing the due date or the repeat rule restarts the series
-     * from the new due date, so "monthly on the 31st" becomes "monthly on the 15th" when the user moves it.
-     */
-    suspend fun update(id: Long, draft: TaskDraft) {
-        val title = draft.title.trim()
-        require(title.isNotEmpty()) { "A task needs a title" }
-        db.withTransaction {
-            val old = dao.get(id) ?: return@withTransaction
-            val scope = draft.dueScope.takeIf { it in DueScope.WEEK..DueScope.YEAR && draft.dueDate != null } ?: DueScope.DAY
-            val rule = draft.recurrence.takeIf { scope == DueScope.DAY }
-            val due = draft.dueDate ?: if (rule != null) (old.dueDate ?: today()) else null
-            val scheduleChanged = due != old.dueDate || rule?.copy(paused = false) != old.recurrence?.copy(paused = false)
-            dao.update(
-                old.copy(
-                    title = title,
-                    notes = draft.notes.trim(),
-                    listId = draft.listId?.takeIf { dao.getList(it) != null },
-                    priority = draft.priority.coerceIn(0, 3),
-                    dueDate = due,
-                    dueTime = if (due == null || scope != DueScope.DAY) null else draft.dueTime,
-                    dueScope = scope,
-                    tags = TaskEntity.tagsToColumn(draft.tags),
-                    pinned = draft.pinned,
-                    recurrence = rule,
-                    seriesAnchor = when {
-                        rule == null -> null
-                        scheduleChanged || old.seriesAnchor == null -> due
-                        else -> old.seriesAnchor
-                    },
-                    snoozeUntil = if (scheduleChanged) null else old.snoozeUntil,
-                    updatedAt = now(),
-                ),
-            )
-            dao.clearReminders(id)
-            if (due != null && draft.reminderOffsets.isNotEmpty()) {
-                dao.insertReminders(draft.reminderOffsets.distinct().map { ReminderEntity(taskId = id, offsetMinutes = it) })
-            }
-        }
-        events.tasksChanged(listOf(id))
-    }
-
-    suspend fun rename(id: Long, title: String) = edit(listOf(id)) { it.copy(title = title.trim().ifEmpty { it.title }) }
-
-    suspend fun setPriority(ids: Collection<Long>, priority: Int) = edit(ids) { it.copy(priority = priority.coerceIn(0, 3)) }
-
-    suspend fun setPinned(ids: Collection<Long>, pinned: Boolean) = edit(ids) { it.copy(pinned = pinned) }
-
-    suspend fun moveToList(ids: Collection<Long>, listId: Long?) {
-        val target = listId?.takeIf { dao.getList(it) != null }
-        edit(ids) { it.copy(listId = target) }
-    }
-
-    /** Reschedules; recurring tasks restart their series from the new date. Passing null clears the date. */
-    suspend fun setDueDate(ids: Collection<Long>, date: LocalDate?, time: LocalTime? = null, keepTime: Boolean = true) {
-        edit(ids) { t ->
-            if (t.recurrence != null && date == null) return@edit t // a series needs a date
-            t.copy(
-                dueDate = date,
-                dueScope = DueScope.DAY,
-                dueTime = when {
-                    date == null -> null
-                    time != null -> time
-                    keepTime -> t.dueTime
-                    else -> null
-                },
-                seriesAnchor = if (t.recurrence != null) date else null,
-                snoozeUntil = null,
-            )
-        }
-        if (date == null) db.withTransaction { ids.forEach { dao.clearReminders(it) } }
-    }
-
-    /** Plans the tasks for a week, month or year ending on [periodEnd] (no time; repeating tasks keep their day). */
-    suspend fun setPlan(ids: Collection<Long>, scope: Int, periodEnd: LocalDate) = edit(ids) { t ->
-        if (t.recurrence != null) t else t.copy(dueDate = periodEnd, dueTime = null, dueScope = scope, snoozeUntil = null)
-    }
-
-    suspend fun addTags(ids: Collection<Long>, tags: Collection<String>) =
-        edit(ids) { it.copy(tags = TaskEntity.tagsToColumn(it.tagList + tags)) }
-
-    suspend fun setArchived(ids: Collection<Long>, archived: Boolean) = edit(ids) { it.copy(archived = archived) }
-
-    private suspend fun edit(ids: Collection<Long>, change: (TaskEntity) -> TaskEntity) {
-        if (ids.isEmpty()) return
-        db.withTransaction {
-            val time = now()
-            dao.updateAll(dao.getMany(ids).map { change(it).copy(updatedAt = time) })
-        }
-        events.tasksChanged(ids)
-    }
-
-    // ---- Completing --------------------------------------------------------------------------------------------------
-
-    /**
-     * Completes a task (or the current occurrence of a recurring one) and returns what is needed to undo it.
-     *
-     * [expectedDue] guards against double taps from widgets and notifications: when given, nothing happens unless the
-     * task is still open and still due on that date, so a second tap can never complete the following occurrence.
-     */
-    suspend fun complete(id: Long, expectedDue: LocalDate? = null, checkExpected: Boolean = false): CompletionUndo? {
-        val undo = db.withTransaction {
-            val task = dao.get(id) ?: return@withTransaction null
-            if (task.isCompleted || task.deletedAt != null) return@withTransaction null
-            if (checkExpected && task.dueDate != expectedDue) return@withTransaction null
-            val time = now()
-            val today = today()
-            val subtasksBefore = dao.subtasks(id)
-            val rule = task.recurrence
-            if (rule == null) {
-                dao.update(task.copy(isCompleted = true, completedAt = time, updatedAt = time, snoozeUntil = null, pinned = false))
-                return@withTransaction CompletionUndo(task, null, null, subtasksBefore)
-            }
-
-            val due = task.dueDate ?: today
-            val next = RecurrenceEngine.nextDueDate(
-                rule = rule,
-                anchor = task.seriesAnchor ?: due,
-                currentDue = due,
-                completedOn = today,
-                today = today,
-                completedCount = task.occurrenceCount,
-            )
-            val logId = dao.insertLog(OccurrenceLogEntity(taskId = id, occurrenceDate = due, action = OccurrenceAction.COMPLETED, at = time))
-            if (next == null) {
-                // Last occurrence: the series itself becomes the completed task.
-                dao.update(
-                    task.copy(
-                        isCompleted = true, completedAt = time, updatedAt = time, snoozeUntil = null,
-                        occurrenceCount = task.occurrenceCount + 1, pinned = false,
-                    ),
-                )
-                CompletionUndo(task, null, logId, subtasksBefore)
-            } else {
-                val snapshotId = dao.insert(
-                    task.copy(
-                        id = 0, recurrence = null, seriesAnchor = null, occurrenceCount = 0, isCompleted = true,
-                        completedAt = time, createdAt = time, updatedAt = time, sourceTaskId = id, snoozeUntil = null,
-                        nextReminderAt = null, pinned = false, dueDate = due,
-                    ),
-                )
-                if (subtasksBefore.isNotEmpty()) {
-                    dao.insertSubtasks(subtasksBefore.map { it.copy(id = 0, taskId = snapshotId) })
-                    dao.resetSubtasks(id)
+    LaunchedEffect(vm) {
+        vm.events.collect { e ->
+            when (e) {
+                is EditorEvent.Completed -> scope.showUndo(
+                    host,
+                    if (e.nextDue != null) resources.getString(R.string.snack_completed_next, Formatters.relativeDay(context, e.nextDue))
+                    else resources.getString(R.string.snack_completed, draft.title),
+                    undoLabel,
+                ) { vm.undoCompletion(e.undo) }
+                is EditorEvent.Skipped -> scope.showUndo(
+                    host, resources.getString(R.string.snack_skipped, e.nextDue?.let { Formatters.relativeDay(context, it) } ?: "—"), undoLabel,
+                ) { vm.undoCompletion(e.undo) }
+                EditorEvent.Deleted -> {
+                    val app = context.applicationContext as TaskfernApp
+                    scope.showUndo(host, resources.getString(R.string.snack_deleted), undoLabel) {
+                        app.container.tasks.restoreFromTrash(listOf(taskId))
+                    }
+                    nav.back()
                 }
-                dao.update(
-                    task.copy(
-                        dueDate = next, occurrenceCount = task.occurrenceCount + 1, snoozeUntil = null, updatedAt = time,
-                    ),
-                )
-                CompletionUndo(task, snapshotId, logId, subtasksBefore)
+                is EditorEvent.Duplicated -> {
+                    scope.showMessage(host, resources.getString(R.string.editor_duplicated))
+                    nav.openTask(e.id)
+                }
+                EditorEvent.Missing -> nav.back()
             }
         }
-        if (undo != null) events.tasksChanged(listOfNotNull(id, undo.snapshotId))
-        return undo
     }
 
-    suspend fun undoCompletion(undo: CompletionUndo) {
-        db.withTransaction {
-            val current = dao.get(undo.before.id) ?: return@withTransaction
-            undo.snapshotId?.let { dao.hardDelete(it) }
-            undo.logId?.let { dao.deleteLog(it) }
-            dao.update(undo.before.copy(updatedAt = now(), nextReminderAt = current.nextReminderAt))
-            undo.subtasksBefore.forEach { dao.updateSubtask(it) }
-        }
-        events.tasksChanged(listOfNotNull(undo.before.id, undo.snapshotId))
-    }
+    var moreMenu by remember { mutableStateOf(false) }
+    var showDate by remember { mutableStateOf(false) }
+    var showTime by remember { mutableStateOf(false) }
+    var showReminderDate by remember { mutableStateOf(false) }
+    var showReminderTime by remember { mutableStateOf(false) }
+    var reminderDate by rememberSaveable(taskId) { mutableStateOf<String?>(null) }
+    var reminderTime by rememberSaveable(taskId) { mutableStateOf<String?>(null) }
+    var showRepeat by rememberSaveable { mutableStateOf(false) }
 
-    /** Re-opens a completed task. A completed occurrence of a series becomes an ordinary one-off task. */
-    suspend fun reopen(id: Long) = edit(listOf(id)) { it.copy(isCompleted = false, completedAt = null) }
+    val parsedReminderDate = reminderDate?.let(LocalDate::parse)
+    val parsedReminderTime = reminderTime?.let(LocalTime::parse)
 
-    suspend fun completeMany(ids: Collection<Long>): List<CompletionUndo> = ids.mapNotNull { complete(it) }
+    val completed = task?.isCompleted == true
+    val inTrash = task?.deletedAt != null
+    val archived = task?.archived == true
 
-    /** Moves a recurring task to its next occurrence without completing it. */
-    suspend fun skipOccurrence(id: Long): CompletionUndo? {
-        val undo = db.withTransaction {
-            val task = dao.get(id) ?: return@withTransaction null
-            val rule = task.recurrence ?: return@withTransaction null
-            if (task.isCompleted) return@withTransaction null
-            val time = now()
-            val due = task.dueDate ?: today()
-            val next = RecurrenceEngine.nextDueDate(
-                rule, task.seriesAnchor ?: due, due, today(), today(), task.occurrenceCount, countThisOccurrence = false,
-            ) ?: return@withTransaction null
-            val logId = dao.insertLog(OccurrenceLogEntity(taskId = id, occurrenceDate = due, action = OccurrenceAction.SKIPPED, at = time))
-            dao.update(task.copy(dueDate = next, snoozeUntil = null, updatedAt = time))
-            CompletionUndo(task, null, logId, emptyList())
-        }
-        if (undo != null) events.tasksChanged(listOf(id))
-        return undo
-    }
-
-    /** Stops repeating: the current occurrence stays as a normal task. */
-    suspend fun endSeries(id: Long) = edit(listOf(id)) { it.copy(recurrence = null, seriesAnchor = null) }
-
-    suspend fun setSeriesPaused(id: Long, paused: Boolean) = edit(listOf(id)) { t ->
-        val rule = t.recurrence ?: return@edit t
-        if (paused) {
-            t.copy(recurrence = rule.copy(paused = true), snoozeUntil = null)
-        } else {
-            val resumed = rule.copy(paused = false)
-            val anchor = t.seriesAnchor ?: t.dueDate ?: today()
-            t.copy(recurrence = resumed, dueDate = RecurrenceEngine.realign(resumed, anchor, t.dueDate, today()) ?: t.dueDate)
-        }
-    }
-
-    suspend fun snooze(id: Long, untilMillis: Long) = edit(listOf(id)) { it.copy(snoozeUntil = untilMillis) }
-
-    // ---- Deleting ----------------------------------------------------------------------------------------------------
-
-    suspend fun moveToTrash(ids: Collection<Long>) = edit(ids) { it.copy(deletedAt = now(), snoozeUntil = null) }
-
-    suspend fun restoreFromTrash(ids: Collection<Long>) = edit(ids) { it.copy(deletedAt = null) }
-
-    suspend fun deleteForever(ids: Collection<Long>) {
-        db.withTransaction { ids.forEach { dao.hardDelete(it) } }
-        events.tasksChanged(ids)
-    }
-
-    suspend fun emptyTrash(): Int = dao.emptyTrash().also { events.tasksChanged() }
-
-    suspend fun purgeTrashOlderThan(days: Int): Int {
-        val before = now() - days * 24L * 60 * 60 * 1000
-        return dao.purgeTrash(before).also { if (it > 0) events.tasksChanged() }
-    }
-
-    suspend fun duplicate(id: Long): Long? {
-        val newId = db.withTransaction {
-            val details = dao.getDetails(id) ?: return@withTransaction null
-            val time = now()
-            val copyId = dao.insert(
-                details.task.copy(
-                    id = 0, title = details.task.title, isCompleted = false, completedAt = null, createdAt = time,
-                    updatedAt = time, deletedAt = null, archived = false, sourceTaskId = null, occurrenceCount = 0,
-                    snoozeUntil = null, nextReminderAt = null, position = dao.topPosition(),
-                ),
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = { IconButton(onClick = ::leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                actions = {
+                    IconButton(onClick = { vm.edit { it.copy(pinned = !it.pinned) } }) {
+                        Icon(
+                            Icons.Outlined.PushPin,
+                            stringResource(if (draft.pinned) R.string.action_unpin else R.string.action_pin),
+                            tint = if (draft.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = { vm.save(); nav.openFocus(taskId) }) { Icon(Icons.Outlined.Timer, stringResource(R.string.editor_focus)) }
+                    IconButton(onClick = vm::delete) { Icon(Icons.Outlined.Delete, stringResource(R.string.action_delete)) }
+                    Column {
+                        IconButton(onClick = { moreMenu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.action_more)) }
+                        DropdownMenu(moreMenu, onDismissRequest = { moreMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_duplicate)) },
+                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                                onClick = { moreMenu = false; vm.duplicate() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (archived) R.string.action_unarchive else R.string.action_archive)) },
+                                leadingIcon = { Icon(if (archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, null) },
+                                onClick = { moreMenu = false; vm.archive(!archived) },
+                            )
+                        }
+                    }
+                },
             )
-            dao.insertSubtasks(details.subtasks.map { it.copy(id = 0, taskId = copyId, done = false) })
-            dao.insertReminders(details.reminders.map { it.copy(id = 0, taskId = copyId) })
-            copyId
-        }
-        if (newId != null) events.tasksChanged(listOf(newId))
-        return newId
-    }
-
-    /** Persists a manual order: [orderedIds] top to bottom. */
-    suspend fun reorder(orderedIds: List<Long>) {
-        db.withTransaction { orderedIds.forEachIndexed { i, id -> dao.setPosition(id, i.toLong()) } }
-        events.tasksChanged(orderedIds)
-    }
-
-    // ---- Subtasks ----------------------------------------------------------------------------------------------------
-
-    /** The task's subtasks in their order, live. Empty when the task (or its last subtask) is gone. */
-    fun observeSubtasks(taskId: Long): Flow<List<SubtaskEntity>> = dao.observeSubtasks(taskId)
-
-    /** Adds a subtask at the end. Returns its id, or null when the title is blank or the task no longer exists. */
-    suspend fun addSubtask(taskId: Long, title: String): Long? {
-        val clean = SubtaskLogic.cleanTitle(title) ?: return null
-        val id = db.withTransaction {
-            // The task may have been deleted meanwhile (another screen, a widget); adding to it would break the database.
-            if (dao.get(taskId) == null) return@withTransaction null
-            dao.insertSubtask(SubtaskEntity(taskId = taskId, title = clean, position = dao.nextSubtaskPosition(taskId)))
-        }
-        if (id != null) events.tasksChanged(listOf(taskId))
-        return id
-    }
-
-    /** Adds several subtasks at the end, in the given order (e.g. pasted lines). Returns how many were added. */
-    suspend fun addSubtasks(taskId: Long, titles: List<String>): Int {
-        val clean = titles.mapNotNull(SubtaskLogic::cleanTitle)
-        if (clean.isEmpty()) return 0
-        val added = db.withTransaction {
-            if (dao.get(taskId) == null) return@withTransaction 0
-            val first = dao.nextSubtaskPosition(taskId)
-            dao.insertSubtasks(clean.mapIndexed { i, t -> SubtaskEntity(taskId = taskId, title = t, position = first + i) })
-            clean.size
-        }
-        if (added > 0) events.tasksChanged(listOf(taskId))
-        return added
-    }
-
-    /** Ticks or unticks a subtask. Safe on a subtask (or task) deleted meanwhile: nothing happens. */
-    suspend fun setSubtaskDone(subtaskId: Long, done: Boolean) {
-        val taskId = db.withTransaction {
-            val s = dao.getSubtask(subtaskId) ?: return@withTransaction null
-            if (s.done == done) return@withTransaction null
-            dao.setSubtaskDone(subtaskId, done)
-            s.taskId
-        }
-        if (taskId != null) events.tasksChanged(listOf(taskId))
-    }
-
-    /** Renames a subtask; a blank title is ignored. Safe on a subtask deleted meanwhile. */
-    suspend fun renameSubtask(subtaskId: Long, title: String) {
-        val clean = SubtaskLogic.cleanTitle(title) ?: return
-        val taskId = db.withTransaction {
-            val s = dao.getSubtask(subtaskId) ?: return@withTransaction null
-            if (s.title == clean) return@withTransaction null
-            dao.renameSubtask(subtaskId, clean)
-            s.taskId
-        }
-        if (taskId != null) events.tasksChanged(listOf(taskId))
-    }
-
-    /** Writes a whole subtask row. Does nothing when the subtask or its task no longer exists. */
-    suspend fun updateSubtask(subtask: SubtaskEntity) {
-        val changed = db.withTransaction {
-            if (dao.get(subtask.taskId) == null || dao.getSubtask(subtask.id) == null) return@withTransaction false
-            val clean = SubtaskLogic.cleanTitle(subtask.title) ?: return@withTransaction false
-            dao.updateSubtask(subtask.copy(title = clean)) > 0
-        }
-        if (changed) events.tasksChanged(listOf(subtask.taskId))
-    }
-
-    /** Deletes a subtask (the last one too). Keep [subtask] to put it back with [restoreSubtask]. */
-    suspend fun deleteSubtask(subtask: SubtaskEntity): Boolean {
-        val deleted = dao.deleteSubtask(subtask.id) > 0
-        if (deleted) events.tasksChanged(listOf(subtask.taskId))
-        return deleted
-    }
-
-    /**
-     * Undo for [deleteSubtask]: puts the subtask back with its id, title, tick and place in the order. Does nothing
-     * when the task was deleted meanwhile or the subtask is already back.
-     */
-    suspend fun restoreSubtask(subtask: SubtaskEntity): Boolean {
-        val restored = db.withTransaction {
-            if (dao.get(subtask.taskId) == null || dao.getSubtask(subtask.id) != null) return@withTransaction false
-            val position = subtask.position.coerceAtLeast(0)
-            dao.shiftSubtasksFrom(subtask.taskId, position)
-            dao.insertSubtask(subtask.copy(position = position))
-            true
-        }
-        if (restored) events.tasksChanged(listOf(subtask.taskId))
-        return restored
-    }
-
-    /** Moves a subtask [delta] places (negative = up). Returns false when it is gone or already at that end. */
-    suspend fun moveSubtask(subtaskId: Long, delta: Int): Boolean {
-        val taskId = db.withTransaction {
-            val s = dao.getSubtask(subtaskId) ?: return@withTransaction null
-            val order = SubtaskLogic.move(dao.subtasks(s.taskId).map { it.id }, subtaskId, delta) ?: return@withTransaction null
-            order.forEachIndexed { i, id -> dao.setSubtaskPosition(id, i) }
-            s.taskId
-        }
-        if (taskId != null) events.tasksChanged(listOf(taskId))
-        return taskId != null
-    }
-
-    /** Persists a manual order of one task's subtasks, top to bottom. Only positions change. */
-    suspend fun reorderSubtasks(subtasks: List<SubtaskEntity>) {
-        if (subtasks.isEmpty()) return
-        db.withTransaction { subtasks.forEachIndexed { i, s -> dao.setSubtaskPosition(s.id, i) } }
-        events.tasksChanged(subtasks.map { it.taskId }.distinct())
-    }
-
-    // ---- Lists -------------------------------------------------------------------------------------------------------
-
-    suspend fun createList(name: String, color: Int = 0, icon: String = "list"): Long {
-        val id = dao.insertList(
-            TaskListEntity(name = name.trim().ifEmpty { "List" }, color = color, icon = icon, position = dao.nextListPosition(), createdAt = now()),
-        )
-        return id
-    }
-
-    suspend fun updateList(list: TaskListEntity) {
-        dao.updateList(list.copy(name = list.name.trim().ifEmpty { "List" }))
-        events.tasksChanged()
-    }
-
-    /** Deletes a list. Its tasks go to the trash (restorable) unless [keepTasks], in which case they move to the Inbox. */
-    suspend fun deleteList(id: Long, keepTasks: Boolean) {
-        db.withTransaction {
-            if (!keepTasks) {
-                val time = now()
-                val ids = dao.idsInList(id)
-                dao.updateAll(dao.getMany(ids).map { it.copy(deletedAt = time, listId = null, updatedAt = time) })
+        },
+    ) { padding ->
+        if (!loaded) return@Scaffold
+        Column(
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
+        ) {
+            if (inTrash) {
+                Notice(stringResource(R.string.editor_in_trash), stringResource(R.string.action_restore)) { vm.restoreFromTrash() }
             }
-            dao.deleteList(id) // ON DELETE SET NULL moves anything left to the Inbox
+            Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.Top) {
+                TaskCheckbox(
+                    checked = completed,
+                    onToggle = vm::toggleComplete,
+                    priority = draft.priority,
+                    contentDescription = stringResource(if (completed) R.string.action_reopen else R.string.action_complete),
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                TextField(
+                    value = draft.title,
+                    onValueChange = { v -> vm.edit { it.copy(title = v.replace("\n", " ")) } },
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(
+                        textDecoration = if (completed) TextDecoration.LineThrough else null,
+                    ),
+                    placeholder = { Text(stringResource(R.string.editor_title_hint), style = MaterialTheme.typography.headlineSmall) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    colors = transparentFieldColors(),
+                    modifier = Modifier.weight(1f),
+                    isError = draft.title.isBlank(),
+                )
+            }
+            if (draft.title.isBlank()) {
+                Text(
+                    stringResource(R.string.editor_title_required),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 64.dp),
+                )
+            }
+
+            // Notes
+            FieldRow(Icons.AutoMirrored.Outlined.Notes) {
+                TextField(
+                    value = draft.notes,
+                    onValueChange = { v -> vm.edit { it.copy(notes = v) } },
+                    placeholder = { Text(stringResource(R.string.editor_notes_hint)) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    colors = transparentFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 1,
+                )
+            }
+
+            // Subtasks
+            SubtasksSection(
+                subtasks = subtasks,
+                taskOpen = task != null && !completed && !inTrash,
+                vm = vm,
+                parentTaskTitle = draft.title.ifBlank { task?.title },
+            )
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+
+            // Dues (with Due time row) & Plan for (end of week / month / year)
+            FieldRow(Icons.Outlined.Event) {
+                Column {
+                    val today = LogicalDay.today()
+                    val isPlan = draft.dueScope != DueScope.DAY && draft.dueDate != null
+                    val day = draft.dueDate.takeIf { !isPlan }
+                    Text(
+                        stringResource(R.string.editor_dues),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DateChip(stringResource(R.string.today), day == today) { vm.setDueDate(today) }
+                        DateChip(stringResource(R.string.tomorrow), day == today.plusDays(1)) { vm.setDueDate(today.plusDays(1)) }
+                        val nextWeek = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+                        DateChip(stringResource(R.string.editor_next_week), day == nextWeek) { vm.setDueDate(nextWeek) }
+                        val other = day != null && day !in setOf(today, today.plusDays(1), nextWeek)
+                        FilterChip(
+                            selected = other,
+                            onClick = { showDate = true },
+                            label = { Text(if (other) Formatters.shortDate(draft.dueDate!!) else stringResource(R.string.editor_pick_date)) },
+                        )
+                        if (draft.dueDate != null && draft.recurrence == null) {
+                            AssistChip(onClick = { vm.setDueDate(null) }, label = { Text(stringResource(R.string.no_date)) })
+                        }
+                    }
+
+                    if (draft.dueDate != null && !isPlan) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = { showTime = true }) {
+                                Text(
+                                    draft.dueTime?.let {
+                                        "${stringResource(R.string.editor_due_time_prefix)} ${Formatters.time(context, it)}"
+                                    } ?: stringResource(R.string.editor_add_time),
+                                )
+                            }
+                            if (draft.dueTime != null) {
+                                IconButton(onClick = { vm.edit { it.copy(dueTime = null) } }) {
+                                    Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_time), Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.plan_for), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    var morePlans by remember { mutableStateOf(false) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            DueScope.WEEK to R.string.plan_this_week,
+                            DueScope.MONTH to R.string.plan_this_month,
+                            DueScope.YEAR to R.string.plan_this_year,
+                        ).forEach { (scope, label) ->
+                            val end = PlanPeriods.end(scope, today, 0, settings.weekStartsMonday)
+                            DateChip(stringResource(label), isPlan && draft.dueScope == scope && draft.dueDate == end) {
+                                vm.edit { d -> d.copy(dueScope = scope, dueDate = end) }
+                            }
+                        }
+                        val otherPlan = isPlan && draft.dueDate != PlanPeriods.end(draft.dueScope, today, 0, settings.weekStartsMonday)
+                        Column {
+                            FilterChip(
+                                selected = otherPlan,
+                                onClick = { morePlans = true },
+                                label = {
+                                    Text(
+                                        if (otherPlan) Formatters.planLabel(context, draft.dueScope, draft.dueDate!!, today)
+                                        else stringResource(R.string.editor_plan_later),
+                                    )
+                                },
+                            )
+                            DropdownMenu(morePlans, onDismissRequest = { morePlans = false }) {
+                                listOf(
+                                    DueScope.WEEK to R.string.plan_next_week,
+                                    DueScope.MONTH to R.string.plan_next_month,
+                                    DueScope.YEAR to R.string.plan_next_year,
+                                ).forEach { (scope, label) ->
+                                    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
+                                        morePlans = false
+                                        val end = PlanPeriods.end(scope, today, 1, settings.weekStartsMonday)
+                                        vm.edit { d -> d.copy(dueScope = scope, dueDate = end) }
+                                    })
+                                }
+                            }
+                        }
+                    }
+                    if (isPlan) {
+                        Text(
+                            stringResource(R.string.plan_for_explain),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            // Reminders: stacked under Reminders heading, independent of Dues time
+            FieldRow(Icons.Outlined.Alarm) {
+                val askNotifications = rememberNotificationPermissionRequest()
+                val hasReminder = parsedReminderDate != null || parsedReminderTime != null || draft.reminders.isNotEmpty()
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.editor_reminders),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            0 to R.string.reminder_at_due_time,
+                            1440 to R.string.reminder_1_day_before,
+                            60 to R.string.reminder_1_hour_before,
+                        ).forEach { (mins, labelRes) ->
+                            FilterChip(
+                                selected = mins in draft.reminders,
+                                onClick = {
+                                    askNotifications()
+                                    vm.toggleReminder(mins)
+                                },
+                                label = { Text(stringResource(labelRes)) },
+                            )
+                        }
+                        FilterChip(
+                            selected = parsedReminderDate != null,
+                            onClick = {
+                                askNotifications()
+                                showReminderDate = true
+                            },
+                            label = {
+                                Text(parsedReminderDate?.let(Formatters::shortDate) ?: stringResource(R.string.editor_pick_date))
+                            },
+                        )
+                        if (hasReminder) {
+                            AssistChip(
+                                onClick = {
+                                    reminderDate = null
+                                    reminderTime = null
+                                    draft.reminders.toList().forEach { vm.toggleReminder(it) }
+                                },
+                                label = { Text(stringResource(R.string.no_date)) },
+                            )
+                        }
+                    }
+
+                    if (parsedReminderDate != null || parsedReminderTime != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = {
+                                askNotifications()
+                                showReminderTime = true
+                            }) {
+                                Text(parsedReminderTime?.let { Formatters.time(context, it) } ?: stringResource(R.string.editor_add_time))
+                            }
+                            if (parsedReminderTime != null) {
+                                IconButton(onClick = { reminderTime = null }) {
+                                    Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_time), Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    if (hasReminder && !vm.exactAlarms) {
+                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(R.string.editor_inexact_hint),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.clickable { nav.openSettings() },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Repeat
+            FieldRow(Icons.Outlined.Repeat) {
+                Column(Modifier.fillMaxWidth()) {
+                    val rule = draft.recurrence
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            rule?.let { RecurrenceText.describe(context, it, task?.seriesAnchor ?: draft.dueDate) } ?: stringResource(R.string.repeat_none),
+                            style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { showRepeat = true }) {
+                            Text(stringResource(if (rule == null) R.string.editor_set_repeat else R.string.action_edit))
+                        }
+                    }
+                    if (rule != null && task?.isRecurring == true && !completed) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AssistChip(onClick = vm::skip, label = { Text(stringResource(R.string.action_skip_occurrence)) },
+                                leadingIcon = { Icon(Icons.Outlined.SkipNext, null, Modifier.size(18.dp)) })
+                            AssistChip(
+                                onClick = { vm.setPaused(!rule.paused) },
+                                label = { Text(stringResource(if (rule.paused) R.string.action_resume_series else R.string.action_pause_series)) },
+                            )
+                            AssistChip(onClick = { vm.setRecurrence(null) }, label = { Text(stringResource(R.string.action_end_series)) })
+                        }
+                        Text(
+                            stringResource(R.string.editor_repeat_explain),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (rule != null && streak.best > 0) {
+                        HabitStreak(streak, log)
+                    }
+                }
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+
+            // List & priority
+            FieldRow(Icons.Outlined.Inbox) {
+                var listMenu by remember { mutableStateOf(false) }
+                Column {
+                    TextButton(onClick = { listMenu = true }) {
+                        Text(lists.firstOrNull { it.id == draft.listId }?.name ?: stringResource(R.string.view_inbox))
+                    }
+                    DropdownMenu(listMenu, onDismissRequest = { listMenu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.view_inbox)) }, onClick = { listMenu = false; vm.edit { it.copy(listId = null) } })
+                        lists.forEach { l -> DropdownMenuItem(text = { Text(l.name) }, onClick = { listMenu = false; vm.edit { it.copy(listId = l.id) } }) }
+                    }
+                }
+            }
+            FieldRow(Icons.Outlined.Flag, tint = priorityColor(draft.priority)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0, 1, 2, 3).forEach { p ->
+                        FilterChip(selected = draft.priority == p, onClick = { vm.edit { it.copy(priority = p) } }, label = { Text(priorityLabel(p)) })
+                    }
+                }
+            }
+
+            // Tags
+            FieldRow(Icons.AutoMirrored.Outlined.Label) {
+                TagEditor(draft.tags, allTags) { tags -> vm.edit { it.copy(tags = tags) } }
+            }
+
+            // History
+            if (task != null) {
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                FieldRow(Icons.Outlined.History) {
+                    Column {
+                        val zone = ZoneId.systemDefault()
+                        fun stamp(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).let {
+                            Formatters.shortDate(it.toLocalDate()) + " " + Formatters.time(context, it.toLocalTime())
+                        }
+                        Meta(stringResource(R.string.editor_created, stamp(task!!.createdAt)))
+                        task!!.completedAt?.takeIf { completed }?.let { Meta(stringResource(R.string.editor_completed_at, stamp(it))) }
+                        if (log.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(stringResource(R.string.editor_series_history), style = MaterialTheme.typography.titleSmall)
+                            log.take(12).forEach { entry ->
+                                Meta(
+                                    stringResource(
+                                        if (entry.action == OccurrenceAction.SKIPPED) R.string.editor_log_skipped else R.string.editor_log_completed,
+                                        Formatters.shortDate(entry.occurrenceDate),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
-        events.tasksChanged()
     }
 
-    suspend fun reorderLists(ordered: List<TaskListEntity>) {
-        db.withTransaction { ordered.forEachIndexed { i, l -> dao.updateList(l.copy(position = i)) } }
+    if (showDate) {
+        DatePickerSheet(initial = draft.dueDate, onPick = { vm.setDueDate(it) }, onDismiss = { showDate = false })
     }
+    if (showTime) {
+        TimePickerDialog(
+            initial = draft.dueTime,
+            onPick = { t -> vm.edit { it.copy(dueTime = t, dueDate = it.dueDate ?: LogicalDay.today()) } },
+            onDismiss = { showTime = false },
+            onClear = { vm.edit { it.copy(dueTime = null) } },
+        )
+    }
+    if (showReminderDate) {
+        DatePickerSheet(
+            initial = parsedReminderDate ?: draft.dueDate ?: LogicalDay.today(),
+            onPick = { picked -> reminderDate = picked.toString() },
+            onDismiss = { showReminderDate = false },
+        )
+    }
+    if (showReminderTime) {
+        TimePickerDialog(
+            initial = parsedReminderTime,
+            onPick = { pickedTime -> reminderTime = pickedTime.toString() },
+            onDismiss = { showReminderTime = false },
+            onClear = { reminderTime = null },
+        )
+    }
+    if (showRepeat) {
+        RepeatSheet(
+            initial = draft.recurrence,
+            anchor = draft.dueDate ?: LogicalDay.today(),
+            onSave = vm::setRecurrence,
+            onDismiss = { showRepeat = false },
+        )
+    }
+}
 
-    // ---- Used by the reminder scheduler -------------------------------------------------------------------------------
+@Composable
+private fun HabitStreak(streak: Streak, log: List<OccurrenceLogEntity>) {
+    val recent = log.sortedBy { it.occurrenceDate }.takeLast(14)
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    pluralStringResource(R.plurals.streak_in_a_row, streak.current, streak.current),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    stringResource(R.string.streak_best, streak.best),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (recent.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                val done = MaterialTheme.colorScheme.tertiary
+                val skipped = MaterialTheme.colorScheme.outline
+                val described = stringResource(
+                    R.string.streak_history_description,
+                    recent.count { it.action == OccurrenceAction.COMPLETED },
+                    recent.size,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.semantics { contentDescription = described },
+                ) {
+                    recent.forEach { entry ->
+                        val isDone = entry.action == OccurrenceAction.COMPLETED
+                        Box(
+                            Modifier
+                                .size(12.dp)
+                                .then(
+                                    if (isDone) Modifier.background(done, CircleShape)
+                                    else Modifier.border(1.5.dp, skipped, CircleShape),
+                                ),
+                        )
+                    }
+                }
+            }
+            if (streak.current == 0) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.streak_restart_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
 
-    suspend fun tasksNeedingAlarms() = dao.tasksNeedingAlarms()
-    suspend fun idsWithScheduledAlarm() = dao.idsWithScheduledAlarm()
-    suspend fun reminderOffsets(taskId: Long): List<Int> = dao.reminders(taskId).map { it.offsetMinutes }
-    suspend fun setNextReminderAt(id: Long, at: Long?) = dao.setNextReminderAt(id, at)
-    suspend fun clearSnooze(id: Long) {
-        dao.get(id)?.let { dao.update(it.copy(snoozeUntil = null)) }
+@Composable
+internal fun transparentFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = Color.Transparent,
+    unfocusedContainerColor = Color.Transparent,
+    errorContainerColor = Color.Transparent,
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+    errorIndicatorColor = Color.Transparent,
+)
+
+@Composable
+internal fun FieldRow(icon: ImageVector, tint: Color? = null, content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
+        Icon(icon, null, tint = tint ?: MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp).size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f).padding(top = 4.dp)) { content() }
+    }
+}
+
+@Composable
+private fun DateChip(label: String, selected: Boolean, onClick: () -> Unit) =
+    FilterChip(selected = selected, onClick = onClick, label = { Text(label) })
+
+@Composable
+private fun Meta(text: String) =
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 1.dp))
+
+@Composable
+private fun Notice(text: String, action: String, onAction: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = onAction) { Text(action) }
+    }
+}
+
+@Composable
+private fun TagEditor(tags: List<String>, allTags: List<String>, onChange: (List<String>) -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    Column {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            tags.forEach { t ->
+                InputChip(
+                    selected = true,
+                    onClick = { onChange(tags - t) },
+                    label = { Text("#$t") },
+                    trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_tag, t), Modifier.size(16.dp)) },
+                )
+            }
+        }
+        fun commit() {
+            val clean = input.trim().trimStart('#').lowercase().replace(Regex("\\s+"), "-")
+            if (clean.isNotEmpty() && clean !in tags) onChange(tags + clean)
+            input = ""
+        }
+        TextField(
+            value = input,
+            onValueChange = { v -> if (v.endsWith(" ") || v.endsWith(",")) { input = v.dropLast(1); commit() } else input = v },
+            placeholder = { Text(stringResource(R.string.editor_add_tag)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit() }),
+            colors = transparentFieldColors(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        val suggestions = allTags.filter { it !in tags && (input.isBlank() || it.startsWith(input.trim().trimStart('#').lowercase())) }.take(6)
+        if (suggestions.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                suggestions.forEach { s -> AssistChip(onClick = { onChange(tags + s); input = "" }, label = { Text("#$s") }) }
+            }
+        }
     }
 }
