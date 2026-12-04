@@ -25,7 +25,7 @@ internal fun BroadcastReceiver.runAsync(block: suspend () -> Unit) {
     }
 }
 
-/** Fires when a reminder alarm goes off. */
+/** Fires when a reminder or due-time alarm goes off. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as TaskfernApp
@@ -43,6 +43,15 @@ class ReminderReceiver : BroadcastReceiver() {
                     if (due && live) {
                         Notifications.showTaskReminder(context, task)
                         if (task.snoozeUntil != null && task.snoozeUntil <= now + EARLY_TOLERANCE_MS) c.tasks.clearSnooze(id)
+                    }
+                    c.reminders.rescheduleTasks(listOf(id))
+                }
+                ACTION_TASK_DUE -> {
+                    val id = intent.getLongExtra(EXTRA_ID, -1)
+                    val task = c.tasks.get(id) ?: return@runAsync
+                    val live = !task.isCompleted && task.deletedAt == null && !task.archived && task.recurrence?.paused != true
+                    if (live && task.dueDate != null) {
+                        Notifications.showTaskDue(context, task)
                     }
                     c.reminders.rescheduleTasks(listOf(id))
                 }
@@ -64,6 +73,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_TASK = "com.riyadmondol2006.taskfern.action.TASK_REMINDER"
+        const val ACTION_TASK_DUE = "com.riyadmondol2006.taskfern.action.TASK_DUE"
         const val ACTION_ROUTINE = "com.riyadmondol2006.taskfern.action.ROUTINE_REMINDER"
         const val ACTION_FOCUS = "com.riyadmondol2006.taskfern.action.FOCUS_DONE"
         const val EXTRA_ID = "id"
