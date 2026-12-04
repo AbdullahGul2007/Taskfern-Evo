@@ -45,11 +45,22 @@ data class EditorDraft(
     val pinned: Boolean = false,
     val recurrence: RecurrenceRule? = null,
     val reminders: List<Int> = emptyList(),
+    val customReminderAt: Long? = null,
     val dueScope: Int = DueScope.DAY,
 ) {
     fun toTaskDraft() = TaskDraft(
-        title = title, notes = notes, listId = listId, priority = priority, dueDate = dueDate, dueTime = dueTime,
-        tags = tags, pinned = pinned, recurrence = recurrence, reminderOffsets = reminders, dueScope = dueScope,
+        title = title,
+        notes = notes,
+        listId = listId,
+        priority = priority,
+        dueDate = dueDate,
+        dueTime = dueTime,
+        tags = tags,
+        pinned = pinned,
+        recurrence = recurrence,
+        reminderOffsets = reminders,
+        customReminderAt = customReminderAt,
+        dueScope = dueScope,
     )
 }
 
@@ -100,10 +111,19 @@ class TaskEditorViewModel(
                 return@launch
             }
             val t = details.task
+            val customAt = details.reminders.firstOrNull { it.offsetMinutes < 0 }?.remindAt
             val d = EditorDraft(
-                title = t.title, notes = t.notes, listId = t.listId, priority = t.priority, dueDate = t.dueDate,
-                dueTime = t.dueTime, tags = t.tagList, pinned = t.pinned, recurrence = t.recurrence,
-                reminders = details.reminders.map { it.offsetMinutes }.sorted(),
+                title = t.title,
+                notes = t.notes,
+                listId = t.listId,
+                priority = t.priority,
+                dueDate = t.dueDate,
+                dueTime = t.dueTime,
+                tags = t.tagList,
+                pinned = t.pinned,
+                recurrence = t.recurrence,
+                reminders = details.reminders.filter { it.offsetMinutes >= 0 }.map { it.offsetMinutes }.sorted(),
+                customReminderAt = customAt,
                 dueScope = t.dueScope,
             )
             saved = d
@@ -114,7 +134,7 @@ class TaskEditorViewModel(
 
     fun edit(change: (EditorDraft) -> EditorDraft) = _draft.update(change)
 
-    /** Plans the task for the week, month or year ending on [end]; no repeat. */
+    /** Plans the task for the week, month or year ending on [end]. */
     fun setPlan(scope: Int, end: LocalDate) = _draft.update { d ->
         d.copy(dueScope = scope, dueDate = end, recurrence = null)
     }
@@ -128,10 +148,13 @@ class TaskEditorViewModel(
         }
     }
 
-    /** Reminders stay independent of dueDate/dueTime; only pick today if no date exists at all. */
     fun toggleReminder(offset: Int) = _draft.update { d ->
         val list = if (offset in d.reminders) d.reminders - offset else (d.reminders + offset).sorted()
-        d.copy(reminders = list, dueDate = d.dueDate ?: LogicalDay.today())
+        d.copy(reminders = list)
+    }
+
+    fun setCustomReminderAt(atMillis: Long?) = _draft.update { d ->
+        d.copy(customReminderAt = atMillis)
     }
 
     fun setRecurrence(rule: RecurrenceRule?) = _draft.update { d ->
