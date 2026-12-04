@@ -173,9 +173,13 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
     var showTime by remember { mutableStateOf(false) }
     var showReminderDate by remember { mutableStateOf(false) }
     var showReminderTime by remember { mutableStateOf(false) }
-    var reminderDate by remember(taskId) { mutableStateOf<LocalDate?>(null) }
-    var reminderTime by remember(taskId) { mutableStateOf<LocalTime?>(null) }
+    var reminderDate by rememberSaveable(taskId) { mutableStateOf<String?>(null) }
+    var reminderTime by rememberSaveable(taskId) { mutableStateOf<String?>(null) }
     var showRepeat by rememberSaveable { mutableStateOf(false) }
+
+    val parsedReminderDate = reminderDate?.let(LocalDate::parse)
+    val parsedReminderTime = reminderTime?.let(LocalTime::parse)
+
     val completed = task?.isCompleted == true
     val inTrash = task?.deletedAt != null
     val archived = task?.archived == true
@@ -272,7 +276,7 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
             )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 
-            // Dues & Plan for
+            // Dues (with Due time row) & Plan for
             FieldRow(Icons.Outlined.Event) {
                 Column {
                     val today = LogicalDay.today()
@@ -298,6 +302,29 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                             AssistChip(onClick = { vm.setDueDate(null) }, label = { Text(stringResource(R.string.no_date)) })
                         }
                     }
+
+                    // Due time selector directly under Dues date options
+                    if (draft.dueDate != null && !isPlan) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = { showTime = true }) {
+                                Text(
+                                    draft.dueTime?.let {
+                                        "${stringResource(R.string.editor_due_time_prefix)} ${Formatters.time(context, it)}"
+                                    } ?: stringResource(R.string.editor_add_time),
+                                )
+                            }
+                            if (draft.dueTime != null) {
+                                IconButton(onClick = { vm.edit { it.copy(dueTime = null) } }) {
+                                    Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_time), Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    // Separate Plan for section
                     if (draft.recurrence == null) {
                         Spacer(Modifier.height(8.dp))
                         Text(stringResource(R.string.plan_for), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -339,29 +366,13 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                             )
                         }
                     }
-                    if (draft.dueDate != null && !isPlan) {
-                        Spacer(Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(8.dp))
-                            TextButton(onClick = { showTime = true }) {
-                                Text(draft.dueTime?.let { Formatters.time(context, it) } ?: stringResource(R.string.editor_add_time))
-                            }
-                            if (draft.dueTime != null) {
-                                IconButton(onClick = { vm.edit { it.copy(dueTime = null) } }) {
-                                    Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_time), Modifier.size(18.dp))
-                                }
-                            }
-                        }
-                    }
                 }
             }
 
-            // Reminders: vertically centered heading & controls
+            // Reminders: independent of Dues time, vertically centered heading & controls
             FieldRow(Icons.Outlined.Alarm) {
                 val askNotifications = rememberNotificationPermissionRequest()
-                val activeDate = reminderDate ?: draft.dueDate
-                val activeTime = reminderTime ?: draft.dueTime
+                val hasReminder = parsedReminderDate != null || draft.reminders.isNotEmpty()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -373,20 +384,31 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                     )
                     Column(Modifier.weight(1f)) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                0 to R.string.reminder_at_due_time,
+                                1440 to R.string.reminder_1_day_before,
+                                60 to R.string.reminder_1_hour_before,
+                            ).forEach { (mins, labelRes) ->
+                                FilterChip(
+                                    selected = mins in draft.reminders,
+                                    onClick = {
+                                        askNotifications()
+                                        vm.toggleReminder(mins)
+                                    },
+                                    label = { Text(stringResource(labelRes)) },
+                                )
+                            }
                             FilterChip(
-                                selected = activeDate != null,
+                                selected = parsedReminderDate != null,
                                 onClick = {
                                     askNotifications()
                                     showReminderDate = true
                                 },
                                 label = {
-                                    Text(
-                                        activeDate?.let { Formatters.shortDate(it) }
-                                            ?: stringResource(R.string.editor_pick_date),
-                                    )
+                                    Text(parsedReminderDate?.let(Formatters::shortDate) ?: stringResource(R.string.editor_pick_date))
                                 },
                             )
-                            if (reminderDate != null || draft.reminders.isNotEmpty()) {
+                            if (hasReminder) {
                                 AssistChip(
                                     onClick = {
                                         reminderDate = null
@@ -398,7 +420,7 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                             }
                         }
 
-                        if (activeDate != null) {
+                        if (parsedReminderDate != null || parsedReminderTime != null) {
                             Spacer(Modifier.height(4.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -407,27 +429,25 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                                     askNotifications()
                                     showReminderTime = true
                                 }) {
-                                    Text(activeTime?.let { Formatters.time(context, it) } ?: stringResource(R.string.editor_add_time))
+                                    Text(parsedReminderTime?.let { Formatters.time(context, it) } ?: stringResource(R.string.editor_add_time))
                                 }
-                                if (reminderTime != null || draft.dueTime != null) {
-                                    IconButton(onClick = {
-                                        reminderTime = null
-                                        if (draft.dueTime != null) vm.edit { it.copy(dueTime = null) }
-                                    }) {
+                                if (parsedReminderTime != null) {
+                                    IconButton(onClick = { reminderTime = null }) {
                                         Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_time), Modifier.size(18.dp))
                                     }
                                 }
                             }
-                            if (!vm.exactAlarms) {
-                                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        stringResource(R.string.editor_inexact_hint),
-                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
-                                        modifier = Modifier.clickable { nav.openSettings() },
-                                    )
-                                }
+                        }
+
+                        if (hasReminder && !vm.exactAlarms) {
+                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    stringResource(R.string.editor_inexact_hint),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.clickable { nav.openSettings() },
+                                )
                             }
                         }
                     }
@@ -538,9 +558,9 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
     }
     if (showReminderDate) {
         DatePickerSheet(
-            initial = reminderDate ?: draft.dueDate ?: LogicalDay.today(),
+            initial = parsedReminderDate ?: draft.dueDate ?: LogicalDay.today(),
             onPick = { picked ->
-                reminderDate = picked
+                reminderDate = picked.toString()
                 if (0 !in draft.reminders) vm.toggleReminder(0)
             },
             onDismiss = { showReminderDate = false },
@@ -548,19 +568,14 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
     }
     if (showReminderTime) {
         TimePickerDialog(
-            initial = reminderTime ?: draft.dueTime,
+            initial = parsedReminderTime,
             onPick = { pickedTime ->
-                reminderTime = pickedTime
-                val targetDate = reminderDate ?: draft.dueDate ?: LogicalDay.today()
-                reminderDate = targetDate
-                vm.edit { it.copy(dueTime = pickedTime, dueDate = it.dueDate ?: targetDate) }
+                reminderTime = pickedTime.toString()
+                if (reminderDate == null) reminderDate = (draft.dueDate ?: LogicalDay.today()).toString()
                 if (0 !in draft.reminders) vm.toggleReminder(0)
             },
             onDismiss = { showReminderTime = false },
-            onClear = {
-                reminderTime = null
-                vm.edit { it.copy(dueTime = null) }
-            },
+            onClear = { reminderTime = null },
         )
     }
     if (showRepeat) {
