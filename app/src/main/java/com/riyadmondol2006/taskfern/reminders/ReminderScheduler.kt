@@ -85,8 +85,8 @@ class ReminderScheduler(
         val zone = ZoneId.systemDefault()
         val now = clock.instant()
 
-        // 1. Reminders (independent of dueTime)
-        val next = ReminderCalculator.nextReminder(
+        // 1. Offset reminders + standalone custom reminder timestamp (independent of dueTime)
+        val offsetNext = ReminderCalculator.nextReminder(
             date = task.dueDate,
             time = task.dueTime,
             offsetsMinutes = tasks.reminderOffsets(id),
@@ -95,12 +95,15 @@ class ReminderScheduler(
             now = now,
             zone = zone,
         )
-        if (next == null) {
+        val customMillis = tasks.customReminderAt(id)?.takeIf { it > now.toEpochMilli() }
+        val nextMillis = listOfNotNull(offsetNext?.toEpochMilli(), customMillis).minOrNull()
+
+        if (nextMillis == null) {
             cancel(intent)
             if (task.nextReminderAt != null) tasks.setNextReminderAt(id, null)
         } else {
-            set(next.toEpochMilli(), intent)
-            if (task.nextReminderAt != next.toEpochMilli()) tasks.setNextReminderAt(id, next.toEpochMilli())
+            set(nextMillis, intent)
+            if (task.nextReminderAt != nextMillis) tasks.setNextReminderAt(id, nextMillis)
         }
 
         // 2. Due-time notification (when dueTime is set, or when a Plan for period end date is set)
