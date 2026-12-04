@@ -116,7 +116,10 @@ data class SubtaskEntity(
     val position: Int = 0,
 )
 
-/** A reminder, as minutes before the task's due moment (0 = at the due time). */
+/**
+ * A reminder: either [offsetMinutes] before the task's due moment (0 = at due time),
+ * or a standalone timestamp [remindAt] (epoch millis) when [offsetMinutes] < 0.
+ */
 @Entity(
     tableName = "reminders",
     foreignKeys = [ForeignKey(TaskEntity::class, ["id"], ["task_id"], onDelete = ForeignKey.CASCADE)],
@@ -126,6 +129,7 @@ data class ReminderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "task_id") val taskId: Long,
     @ColumnInfo(name = "offset_minutes") val offsetMinutes: Int,
+    @ColumnInfo(name = "remind_at") val remindAt: Long? = null,
 )
 
 object OccurrenceAction {
