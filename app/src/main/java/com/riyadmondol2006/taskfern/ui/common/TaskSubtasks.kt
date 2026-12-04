@@ -16,7 +16,6 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.SubdirectoryArrowRight
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -52,7 +51,7 @@ interface SubtaskRowActions {
 }
 
 /**
- * Compact badge showing the parent task title when viewing or inspecting subtask context.
+- Compact badge showing the parent task title when viewing or inspecting subtask context.
  */
 @Composable
 internal fun SubtaskParentBadge(parentTitle: String, modifier: Modifier = Modifier) {
@@ -85,8 +84,8 @@ internal fun SubtaskParentBadge(parentTitle: String, modifier: Modifier = Modifi
 }
 
 /**
- * The "☑ 1/3 ⌄" chip on a task row. Small to look at, 48 dp to touch; read out as "Show 3 subtasks" or
- * "Hide subtasks", with the progress as its state.
+- The "☑ 1/3 ⌄" chip on a task row. Small to look at, 48 dp to touch; read out as "Show 3 subtasks" or
+- "Hide subtasks", with the progress as its state.
  */
 @Composable
 internal fun SubtaskChip(done: Int, total: Int, expanded: Boolean, onClick: () -> Unit) {
@@ -139,7 +138,7 @@ internal fun SubtaskChip(done: Int, total: Int, expanded: Boolean, onClick: () -
 }
 
 /**
- * A task's subtasks inside its row, each with a checkbox and clear completion state icon.
+- A task's subtasks inside its row, each with a checkbox and title.
  */
 @Composable
 internal fun InlineSubtasks(
@@ -180,13 +179,6 @@ internal fun InlineSubtasks(
                         modifier = Modifier
                             .weight(1f)
                             .padding(vertical = 4.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Icon(
-                        imageVector = if (s.done) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                        contentDescription = null,
-                        tint = if (s.done) MaterialTheme.colorScheme.primary else muted,
-                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
