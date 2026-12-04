@@ -272,12 +272,17 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
             )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 
-            // Date & time
+            // Dues & Plan for
             FieldRow(Icons.Outlined.Event) {
                 Column {
                     val today = LogicalDay.today()
                     val isPlan = draft.dueScope != DueScope.DAY && draft.dueDate != null
                     val day = draft.dueDate.takeIf { !isPlan }
+                    Text(
+                        stringResource(R.string.editor_dues),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DateChip(stringResource(R.string.today), day == today) { vm.setDueDate(today) }
                         DateChip(stringResource(R.string.tomorrow), day == today.plusDays(1)) { vm.setDueDate(today.plusDays(1)) }
@@ -294,8 +299,9 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                         }
                     }
                     if (draft.recurrence == null) {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(stringResource(R.string.plan_for), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(4.dp))
                         var morePlans by remember { mutableStateOf(false) }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(DueScope.WEEK to R.string.plan_this_week, DueScope.MONTH to R.string.plan_this_month, DueScope.YEAR to R.string.plan_this_year)
@@ -351,69 +357,77 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                 }
             }
 
-            // Reminders: Pick date -> reveals time selection row
+            // Reminders: vertically centered heading & controls
             FieldRow(Icons.Outlined.Alarm) {
-                Column {
-                    val askNotifications = rememberNotificationPermissionRequest()
-                    val activeDate = reminderDate ?: draft.dueDate
-                    val activeTime = reminderTime ?: draft.dueTime
-                    Text(stringResource(R.string.editor_reminders), style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = activeDate != null,
-                            onClick = {
-                                askNotifications()
-                                showReminderDate = true
-                            },
-                            label = {
-                                Text(
-                                    activeDate?.let { Formatters.shortDate(it) }
-                                        ?: stringResource(R.string.editor_pick_date),
-                                )
-                            },
-                        )
-                        if (reminderDate != null || draft.reminders.isNotEmpty()) {
-                            AssistChip(
+                val askNotifications = rememberNotificationPermissionRequest()
+                val activeDate = reminderDate ?: draft.dueDate
+                val activeTime = reminderTime ?: draft.dueTime
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.editor_reminders),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(end = 12.dp),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = activeDate != null,
                                 onClick = {
-                                    reminderDate = null
-                                    reminderTime = null
-                                    draft.reminders.toList().forEach { vm.toggleReminder(it) }
+                                    askNotifications()
+                                    showReminderDate = true
                                 },
-                                label = { Text(stringResource(R.string.no_date)) },
+                                label = {
+                                    Text(
+                                        activeDate?.let { Formatters.shortDate(it) }
+                                            ?: stringResource(R.string.editor_pick_date),
+                                    )
+                                },
                             )
-                        }
-                    }
-
-                    if (activeDate != null) {
-                        Spacer(Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(8.dp))
-                            TextButton(onClick = {
-                                askNotifications()
-                                showReminderTime = true
-                            }) {
-                                Text(activeTime?.let { Formatters.time(context, it) } ?: stringResource(R.string.editor_add_time))
+                            if (reminderDate != null || draft.reminders.isNotEmpty()) {
+                                AssistChip(
+                                    onClick = {
+                                        reminderDate = null
+                                        reminderTime = null
+                                        draft.reminders.toList().forEach { vm.toggleReminder(it) }
+                                    },
+                                    label = { Text(stringResource(R.string.no_date)) },
+                                )
                             }
-                            if (reminderTime != null || draft.dueTime != null) {
-                                IconButton(onClick = {
-                                    reminderTime = null
-                                    if (draft.dueTime != null) vm.edit { it.copy(dueTime = null) }
+                        }
+
+                        if (activeDate != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.width(8.dp))
+                                TextButton(onClick = {
+                                    askNotifications()
+                                    showReminderTime = true
                                 }) {
-                                    Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_time), Modifier.size(18.dp))
+                                    Text(activeTime?.let { Formatters.time(context, it) } ?: stringResource(R.string.editor_add_time))
+                                }
+                                if (reminderTime != null || draft.dueTime != null) {
+                                    IconButton(onClick = {
+                                        reminderTime = null
+                                        if (draft.dueTime != null) vm.edit { it.copy(dueTime = null) }
+                                    }) {
+                                        Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_time), Modifier.size(18.dp))
+                                    }
                                 }
                             }
-                        }
-                        if (!vm.exactAlarms) {
-                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    stringResource(R.string.editor_inexact_hint),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.clickable { nav.openSettings() },
-                                )
+                            if (!vm.exactAlarms) {
+                                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Outlined.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        stringResource(R.string.editor_inexact_hint),
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.clickable { nav.openSettings() },
+                                    )
+                                }
                             }
                         }
                     }
