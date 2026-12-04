@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.net.toUri
+import com.riyadmondol2006.taskfern.data.db.DueScope
 import com.riyadmondol2006.taskfern.data.prefs.SettingsRepository
 import com.riyadmondol2006.taskfern.data.repo.RoutineRepository
 import com.riyadmondol2006.taskfern.data.repo.TaskRepository
@@ -14,18 +15,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 
 /**
- * Keeps exactly one alarm per task (and per routine) armed for its next reminder.
- *
- * - The next reminder instant is also stored on the row (`next_reminder_at`), which lets the receiver ignore stale
- *   alarms and lets a reboot spot reminders that came due while the phone was off.
- * - Alarms are exact (`setExactAndAllowWhileIdle`) when Android allows it. Without the "Alarms & reminders" permission
- *   they fall back to `setAndAllowWhileIdle`, which Android may deliver some minutes late in Doze. The app says so in
- *   Settings instead of promising exact delivery.
- * - Each alarm's PendingIntent is keyed by a unique data URI, so re-arming replaces the old alarm instead of adding a
- *   duplicate.
+ * Keeps alarms armed for each task's reminders and due time (and each routine).
  */
 class ReminderScheduler(
     private val context: Context,
@@ -58,6 +52,7 @@ class ReminderScheduler(
         // Cancel alarms of tasks that no longer need one.
         tasks.idsWithScheduledAlarm().filterNot { it in candidateIds }.forEach { id ->
             cancel(taskIntent(id))
+            cancel(taskDueIntent(id))
             tasks.setNextReminderAt(id, null)
         }
         candidates.forEach { task ->
@@ -74,24 +69,31 @@ class ReminderScheduler(
         ids.distinct().forEach { armRoutine(it) }
     }
 
-    private suspend fun armTask(id: Long, defaultTime: java.time.LocalTime) {
+    private suspend fun armTask(id: Long, defaultTime: LocalTime) {
         val task = tasks.get(id)
         val intent = taskIntent(id)
+        val dueIntent = taskDueIntent(id)
         val paused = task?.recurrence?.paused == true
         if (task == null || task.isCompleted || task.deletedAt != null || task.archived || paused) {
             cancel(intent)
+            cancel(dueIntent)
             if (task != null && task.nextReminderAt != null) tasks.setNextReminderAt(id, null)
             if (task == null || task.isCompleted || task.deletedAt != null) Notifications.cancelTask(context, id)
             return
         }
+
+        val zone = ZoneId.systemDefault()
+        val now = clock.instant()
+
+        // 1. Reminders (independent of dueTime)
         val next = ReminderCalculator.nextReminder(
             date = task.dueDate,
             time = task.dueTime,
             offsetsMinutes = tasks.reminderOffsets(id),
             snoozeUntil = task.snoozeUntil?.let(Instant::ofEpochMilli),
             defaultTime = defaultTime,
-            now = clock.instant(),
-            zone = ZoneId.systemDefault(),
+            now = now,
+            zone = zone,
         )
         if (next == null) {
             cancel(intent)
@@ -99,6 +101,21 @@ class ReminderScheduler(
         } else {
             set(next.toEpochMilli(), intent)
             if (task.nextReminderAt != next.toEpochMilli()) tasks.setNextReminderAt(id, next.toEpochMilli())
+        }
+
+        // 2. Due-time notification (when dueTime is set, or when a Plan for period end date is set)
+        val dueDate = task.dueDate
+        val hasDueNotification = dueDate != null && (task.dueTime != null || task.dueScope != DueScope.DAY)
+        if (!hasDueNotification) {
+            cancel(dueIntent)
+        } else {
+            val timeOfDay = task.dueTime ?: defaultTime
+            val targetInstant = dueDate.atTime(timeOfDay).atZone(zone).toInstant()
+            if (targetInstant.isAfter(now)) {
+                set(targetInstant.toEpochMilli(), dueIntent)
+            } else {
+                cancel(dueIntent)
+            }
         }
     }
 
@@ -140,6 +157,10 @@ class ReminderScheduler(
     private fun cancel(operation: PendingIntent) = alarmManager.cancel(operation)
 
     private fun taskIntent(taskId: Long) = broadcast(ReminderReceiver.ACTION_TASK, "taskfern://alarm/task/$taskId") {
+        putExtra(ReminderReceiver.EXTRA_ID, taskId)
+    }
+
+    private fun taskDueIntent(taskId: Long) = broadcast(ReminderReceiver.ACTION_TASK_DUE, "taskfern://alarm/task-due/$taskId") {
         putExtra(ReminderReceiver.EXTRA_ID, taskId)
     }
 
