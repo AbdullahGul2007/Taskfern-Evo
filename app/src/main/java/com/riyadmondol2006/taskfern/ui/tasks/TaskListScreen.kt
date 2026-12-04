@@ -22,8 +22,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Unarchive
@@ -352,8 +350,6 @@ fun TaskListScreen(nav: AppNavigator, view: String, listId: Long) {
                         vm.isArchived -> TrashRow(row, onRestore = { vm.unarchive(row) }, onDelete = null, restoreIsUnarchive = true, onOpen = { nav.openTask(row.task.id) })
                         reorder -> ReorderRow(
                             row = row,
-                            onUp = { vm.move(row, -1) },
-                            onDown = { vm.move(row, 1) },
                             onDragSteps = { steps -> if (steps != 0) vm.move(row, steps) },
                         )
                         else -> TaskItem(
@@ -456,8 +452,6 @@ private fun TrashRow(
 @Composable
 private fun ReorderRow(
     row: TaskRow,
-    onUp: () -> Unit,
-    onDown: () -> Unit,
     onDragSteps: (Int) -> Unit = {},
 ) {
     val rowStepPx = with(LocalDensity.current) { 56.dp.toPx() }
@@ -472,7 +466,7 @@ private fun ReorderRow(
             .graphicsLayer { translationY = dragOffsetY },
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -502,8 +496,6 @@ private fun ReorderRow(
                     },
             )
             Text(row.task.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            IconButton(onClick = onUp) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.tasks_move_up)) }
-            IconButton(onClick = onDown) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.tasks_move_down)) }
         }
     }
 }
