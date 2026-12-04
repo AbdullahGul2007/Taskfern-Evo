@@ -369,86 +369,81 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                 }
             }
 
-            // Reminders: independent of Dues time, vertically centered heading & controls
+            // Reminders: stacked under Reminders heading, independent of Dues time
             FieldRow(Icons.Outlined.Alarm) {
                 val askNotifications = rememberNotificationPermissionRequest()
                 val hasReminder = parsedReminderDate != null || draft.reminders.isNotEmpty()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Column(Modifier.fillMaxWidth()) {
                     Text(
                         stringResource(R.string.editor_reminders),
                         style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(end = 12.dp),
                     )
-                    Column(Modifier.weight(1f)) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                0 to R.string.reminder_at_due_time,
-                                1440 to R.string.reminder_1_day_before,
-                                60 to R.string.reminder_1_hour_before,
-                            ).forEach { (mins, labelRes) ->
-                                FilterChip(
-                                    selected = mins in draft.reminders,
-                                    onClick = {
-                                        askNotifications()
-                                        vm.toggleReminder(mins)
-                                    },
-                                    label = { Text(stringResource(labelRes)) },
-                                )
-                            }
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            0 to R.string.reminder_at_due_time,
+                            1440 to R.string.reminder_1_day_before,
+                            60 to R.string.reminder_1_hour_before,
+                        ).forEach { (mins, labelRes) ->
                             FilterChip(
-                                selected = parsedReminderDate != null,
+                                selected = mins in draft.reminders,
                                 onClick = {
                                     askNotifications()
-                                    showReminderDate = true
+                                    vm.toggleReminder(mins)
                                 },
-                                label = {
-                                    Text(parsedReminderDate?.let(Formatters::shortDate) ?: stringResource(R.string.editor_pick_date))
-                                },
+                                label = { Text(stringResource(labelRes)) },
                             )
-                            if (hasReminder) {
-                                AssistChip(
-                                    onClick = {
-                                        reminderDate = null
-                                        reminderTime = null
-                                        draft.reminders.toList().forEach { vm.toggleReminder(it) }
-                                    },
-                                    label = { Text(stringResource(R.string.no_date)) },
-                                )
+                        }
+                        FilterChip(
+                            selected = parsedReminderDate != null,
+                            onClick = {
+                                askNotifications()
+                                showReminderDate = true
+                            },
+                            label = {
+                                Text(parsedReminderDate?.let(Formatters::shortDate) ?: stringResource(R.string.editor_pick_date))
+                            },
+                        )
+                        if (hasReminder) {
+                            AssistChip(
+                                onClick = {
+                                    reminderDate = null
+                                    reminderTime = null
+                                    draft.reminders.toList().forEach { vm.toggleReminder(it) }
+                                },
+                                label = { Text(stringResource(R.string.no_date)) },
+                            )
+                        }
+                    }
+
+                    if (parsedReminderDate != null || parsedReminderTime != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = {
+                                askNotifications()
+                                showReminderTime = true
+                            }) {
+                                Text(parsedReminderTime?.let { Formatters.time(context, it) } ?: stringResource(R.string.editor_add_time))
+                            }
+                            if (parsedReminderTime != null) {
+                                IconButton(onClick = { reminderTime = null }) {
+                                    Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_time), Modifier.size(18.dp))
+                                }
                             }
                         }
+                    }
 
-                        if (parsedReminderDate != null || parsedReminderTime != null) {
-                            Spacer(Modifier.height(4.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.width(8.dp))
-                                TextButton(onClick = {
-                                    askNotifications()
-                                    showReminderTime = true
-                                }) {
-                                    Text(parsedReminderTime?.let { Formatters.time(context, it) } ?: stringResource(R.string.editor_add_time))
-                                }
-                                if (parsedReminderTime != null) {
-                                    IconButton(onClick = { reminderTime = null }) {
-                                        Icon(Icons.Outlined.Close, stringResource(R.string.editor_remove_time), Modifier.size(18.dp))
-                                    }
-                                }
-                            }
-                        }
-
-                        if (hasReminder && !vm.exactAlarms) {
-                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    stringResource(R.string.editor_inexact_hint),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.clickable { nav.openSettings() },
-                                )
-                            }
+                    if (hasReminder && !vm.exactAlarms) {
+                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Info, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(R.string.editor_inexact_hint),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.clickable { nav.openSettings() },
+                            )
                         }
                     }
                 }
