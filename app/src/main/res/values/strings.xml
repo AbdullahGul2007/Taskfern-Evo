@@ -181,3 +181,8 @@
     <string name="shortcut_shopping_long">Open shopping lists</string>
     <string name="share_target_label">Add to Taskfern</string>
 </resources>
+<string name="editor_dues">Dues</string>
+<string name="editor_due_time_prefix">Due time</string>
+<string name="reminder_at_due_time">At due time</string>
+<string name="reminder_1_day_before">1 day before</string>
+<string name="reminder_1_hour_before">1 hour before</string>
