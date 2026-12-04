@@ -114,21 +114,21 @@ class TaskEditorViewModel(
 
     fun edit(change: (EditorDraft) -> EditorDraft) = _draft.update(change)
 
-    /** Plans the task for the week, month or year ending on [end]: no time, no repeat. */
+    /** Plans the task for the week, month or year ending on [end]; no repeat. */
     fun setPlan(scope: Int, end: LocalDate) = _draft.update { d ->
-        d.copy(dueScope = scope, dueDate = end, dueTime = null, recurrence = null)
+        d.copy(dueScope = scope, dueDate = end, recurrence = null)
     }
 
     fun setDueDate(date: LocalDate?) = _draft.update { d0 ->
         val d = d0.copy(dueScope = DueScope.DAY)
         when {
             date == null && d.recurrence != null -> d // a repeating task needs a date; the UI disables "No date"
-            date == null -> d.copy(dueDate = null, dueTime = null, reminders = emptyList())
-            d.dueDate == null && d.reminders.isEmpty() && settings.value.autoReminder -> d.copy(dueDate = date, reminders = listOf(0))
+            date == null -> d.copy(dueDate = null, dueTime = null)
             else -> d.copy(dueDate = date)
         }
     }
 
+    /** Reminders stay independent of dueDate/dueTime; only pick today if no date exists at all. */
     fun toggleReminder(offset: Int) = _draft.update { d ->
         val list = if (offset in d.reminders) d.reminders - offset else (d.reminders + offset).sorted()
         d.copy(reminders = list, dueDate = d.dueDate ?: LogicalDay.today())
