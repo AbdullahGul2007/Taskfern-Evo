@@ -276,7 +276,7 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
             )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 
-            // Dues (with Due time row) & Plan for
+            // Dues (with Due time row) & Plan for (end of week / month / year)
             FieldRow(Icons.Outlined.Event) {
                 Column {
                     val today = LogicalDay.today()
@@ -303,7 +303,6 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                         }
                     }
 
-                    // Due time selector directly under Dues date options
                     if (draft.dueDate != null && !isPlan) {
                         Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -324,47 +323,53 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                         }
                     }
 
-                    // Separate Plan for section
-                    if (draft.recurrence == null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(stringResource(R.string.plan_for), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(4.dp))
-                        var morePlans by remember { mutableStateOf(false) }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(DueScope.WEEK to R.string.plan_this_week, DueScope.MONTH to R.string.plan_this_month, DueScope.YEAR to R.string.plan_this_year)
-                                .forEach { (scope, label) ->
-                                    val end = PlanPeriods.end(scope, today, 0, settings.weekStartsMonday)
-                                    DateChip(stringResource(label), isPlan && draft.dueScope == scope && draft.dueDate == end) { vm.setPlan(scope, end) }
-                                }
-                            val otherPlan = isPlan && draft.dueDate != PlanPeriods.end(draft.dueScope, today, 0, settings.weekStartsMonday)
-                            Column {
-                                FilterChip(
-                                    selected = otherPlan,
-                                    onClick = { morePlans = true },
-                                    label = {
-                                        Text(
-                                            if (otherPlan) Formatters.planLabel(context, draft.dueScope, draft.dueDate!!, today)
-                                            else stringResource(R.string.editor_plan_later),
-                                        )
-                                    },
-                                )
-                                DropdownMenu(morePlans, onDismissRequest = { morePlans = false }) {
-                                    listOf(DueScope.WEEK to R.string.plan_next_week, DueScope.MONTH to R.string.plan_next_month, DueScope.YEAR to R.string.plan_next_year)
-                                        .forEach { (scope, label) ->
-                                            DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
-                                                morePlans = false
-                                                vm.setPlan(scope, PlanPeriods.end(scope, today, 1, settings.weekStartsMonday))
-                                            })
-                                        }
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.plan_for), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    var morePlans by remember { mutableStateOf(false) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            DueScope.WEEK to R.string.plan_this_week,
+                            DueScope.MONTH to R.string.plan_this_month,
+                            DueScope.YEAR to R.string.plan_this_year,
+                        ).forEach { (scope, label) ->
+                            val end = PlanPeriods.end(scope, today, 0, settings.weekStartsMonday)
+                            DateChip(stringResource(label), isPlan && draft.dueScope == scope && draft.dueDate == end) {
+                                vm.edit { d -> d.copy(dueScope = scope, dueDate = end) }
+                            }
+                        }
+                        val otherPlan = isPlan && draft.dueDate != PlanPeriods.end(draft.dueScope, today, 0, settings.weekStartsMonday)
+                        Column {
+                            FilterChip(
+                                selected = otherPlan,
+                                onClick = { morePlans = true },
+                                label = {
+                                    Text(
+                                        if (otherPlan) Formatters.planLabel(context, draft.dueScope, draft.dueDate!!, today)
+                                        else stringResource(R.string.editor_plan_later),
+                                    )
+                                },
+                            )
+                            DropdownMenu(morePlans, onDismissRequest = { morePlans = false }) {
+                                listOf(
+                                    DueScope.WEEK to R.string.plan_next_week,
+                                    DueScope.MONTH to R.string.plan_next_month,
+                                    DueScope.YEAR to R.string.plan_next_year,
+                                ).forEach { (scope, label) ->
+                                    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
+                                        morePlans = false
+                                        val end = PlanPeriods.end(scope, today, 1, settings.weekStartsMonday)
+                                        vm.edit { d -> d.copy(dueScope = scope, dueDate = end) }
+                                    })
                                 }
                             }
                         }
-                        if (isPlan) {
-                            Text(
-                                stringResource(R.string.plan_for_explain),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    }
+                    if (isPlan) {
+                        Text(
+                            stringResource(R.string.plan_for_explain),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -372,7 +377,7 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
             // Reminders: stacked under Reminders heading, independent of Dues time
             FieldRow(Icons.Outlined.Alarm) {
                 val askNotifications = rememberNotificationPermissionRequest()
-                val hasReminder = parsedReminderDate != null || draft.reminders.isNotEmpty()
+                val hasReminder = parsedReminderDate != null || parsedReminderTime != null || draft.reminders.isNotEmpty()
                 Column(Modifier.fillMaxWidth()) {
                     Text(
                         stringResource(R.string.editor_reminders),
@@ -458,10 +463,9 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
                             rule?.let { RecurrenceText.describe(context, it, task?.seriesAnchor ?: draft.dueDate) } ?: stringResource(R.string.repeat_none),
                             style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
                         )
-                        TextButton(
-                            onClick = { showRepeat = true },
-                            enabled = draft.dueScope == DueScope.DAY || draft.dueDate == null,
-                        ) { Text(stringResource(if (rule == null) R.string.editor_set_repeat else R.string.action_edit)) }
+                        TextButton(onClick = { showRepeat = true }) {
+                            Text(stringResource(if (rule == null) R.string.editor_set_repeat else R.string.action_edit))
+                        }
                     }
                     if (rule != null && task?.isRecurring == true && !completed) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -554,21 +558,14 @@ fun TaskEditorScreen(nav: AppNavigator, taskId: Long) {
     if (showReminderDate) {
         DatePickerSheet(
             initial = parsedReminderDate ?: draft.dueDate ?: LogicalDay.today(),
-            onPick = { picked ->
-                reminderDate = picked.toString()
-                if (0 !in draft.reminders) vm.toggleReminder(0)
-            },
+            onPick = { picked -> reminderDate = picked.toString() },
             onDismiss = { showReminderDate = false },
         )
     }
     if (showReminderTime) {
         TimePickerDialog(
             initial = parsedReminderTime,
-            onPick = { pickedTime ->
-                reminderTime = pickedTime.toString()
-                if (reminderDate == null) reminderDate = (draft.dueDate ?: LogicalDay.today()).toString()
-                if (0 !in draft.reminders) vm.toggleReminder(0)
-            },
+            onPick = { pickedTime -> reminderTime = pickedTime.toString() },
             onDismiss = { showReminderTime = false },
             onClear = { reminderTime = null },
         )
