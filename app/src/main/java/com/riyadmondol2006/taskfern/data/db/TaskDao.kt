@@ -80,7 +80,7 @@ interface TaskDao {
     fun observeArchived(): Flow<List<TaskRow>>
 
     @Query(
-        """$ROW_SELECT WHERE$LIVE AND (t.title LIKE '%' || :query || '%' ESCAPE '\' OR t.notes LIKE '%' || :query || '%' ESCAPE '\'
+        """$ROW_SELECT WHERE $LIVE AND (t.title LIKE '%' || :query || '%' ESCAPE '\' OR t.notes LIKE '%' || :query || '%' ESCAPE '\'
         OR t.tags LIKE '%,' || :query || '%' ESCAPE '\'
         OR t.id IN (SELECT s.task_id FROM subtasks s WHERE s.title LIKE '%' || :query || '%' ESCAPE '\'))
         ORDER BY t.is_completed, t.due_date IS NULL, t.due_date, t.updated_at DESC LIMIT 200""",
@@ -101,7 +101,7 @@ interface TaskDao {
     fun observeOpenRecurringDueBefore(to: LocalDate): Flow<List<TaskEntity>>
 
     /** Open plans whose period has not ended yet, soonest first. */
-    @Query("$ROW_SELECT WHERE$OPEN AND t.due_scope != 0 AND t.due_date >= :today ORDER BY t.due_date, t.due_scope, t.priority DESC, t.position, t.id")
+    @Query("$ROW_SELECT WHERE $OPEN AND t.due_scope != 0 AND t.due_date >= :today ORDER BY t.due_date, t.due_scope, t.priority DESC, t.position, t.id")
     fun observePlans(today: LocalDate): Flow<List<TaskRow>>
 
     @Query("SELECT DISTINCT tags FROM tasks WHERE tags != '' AND deleted_at IS NULL")
