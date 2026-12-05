@@ -108,7 +108,7 @@ class ReminderScheduler(
 
         // 2. Due-time notification (when dueTime is set, or when a Plan for period end date is set)
         val dueDate = task.dueDate
-        val hasDueNotification = dueDate != null && (task.dueTime != null || task.dueScope != DueScope.DAY)
+        val hasDueNotification = dueDate != null
         if (!hasDueNotification) {
             cancel(dueIntent)
         } else {
