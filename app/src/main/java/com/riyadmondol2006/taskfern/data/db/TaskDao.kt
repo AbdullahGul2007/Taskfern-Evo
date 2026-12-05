@@ -324,4 +324,3 @@ interface TaskDao {
     @Query("DELETE FROM task_lists")
     suspend fun clearLists()
 }
-```[cite: 14]
