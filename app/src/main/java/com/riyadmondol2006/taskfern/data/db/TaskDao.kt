@@ -199,8 +199,7 @@ interface TaskDao {
     @Query(
         """SELECT * FROM tasks t WHERE $OPEN AND $NOT_PAUSED AND (
             t.snooze_until IS NOT NULL OR
-            (t.due_date IS NOT NULL AND t.due_time IS NOT NULL) OR
-            (t.due_date IS NOT NULL AND t.due_scope != 0) OR
+            t.due_date IS NOT NULL OR
             EXISTS (SELECT 1 FROM reminders r WHERE r.task_id = t.id AND (r.remind_at IS NOT NULL OR t.due_date IS NOT NULL))
         )""",
     )
@@ -325,3 +324,4 @@ interface TaskDao {
     @Query("DELETE FROM task_lists")
     suspend fun clearLists()
 }
+```[cite: 14]
