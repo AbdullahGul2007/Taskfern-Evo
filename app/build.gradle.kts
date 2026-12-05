@@ -132,7 +132,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            resValue("string", "app_name", "Abd·Tasks Debug")
+            resValue("string", "app_name", "Abd·Tasks")
         }
         release {
             isMinifyEnabled = true
