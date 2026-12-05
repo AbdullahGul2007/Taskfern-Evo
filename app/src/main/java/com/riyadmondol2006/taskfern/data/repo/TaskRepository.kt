@@ -90,8 +90,14 @@ class TaskRepository(
     fun observeOpenCount() = dao.observeOpenCount()
 
     /** Current and best streak of every open repeating task that has a history, keyed by task id. */
-    fun observeTaskStreaks(): Flow> = observeHabits().map { list -> list.associate { it.first.id to it.second } }
-
+    /** Current and best streak of every open repeating task that has a history, keyed by task id. */
+    fun observeTaskStreaks() = observeHabits().map { list ->
+        val result = LinkedHashMap<Long, Streak>()
+        for (item in list) {
+            result[item.first.id] = item.second
+        }
+        result
+    }
     /** Open repeating tasks with a history, paired with their streak. */
     fun observeHabits(): Flow<List<Pair<TaskEntity, Streak>>> =
         combine(dao.observeOpenRecurring(), dao.observeOpenSeriesLogs()) { series, logs ->
