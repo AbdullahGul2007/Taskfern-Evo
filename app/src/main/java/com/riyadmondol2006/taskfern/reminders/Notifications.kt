@@ -106,7 +106,7 @@ object Notifications {
         val builder = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_stat_taskfern)
             .setContentTitle(task.title)
-            .setContentText(text.ifEmpty { context.getString(R.string.notification_reminder_fallback) })
+            .setContentText(text.ifEmpty { "Reminder from Abd·Tasks" })
             .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(due, task.notes.takeIf { it.isNotBlank() }).joinToString("\n")))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
